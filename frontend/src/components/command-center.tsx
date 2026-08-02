@@ -364,9 +364,7 @@ export function CommandCenter() {
         style={{ width: sidebarOpen ? 256 : 0, background: "#0b1120", borderRight: "1px solid rgba(255,255,255,0.03)" }}
       >
         <div className="flex items-center gap-3 px-4 py-4 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-600 shadow-lg shadow-blue-900/40">
-            <Boxes className="size-4 text-white" />
-          </span>
+          <img src="/apple-touch-icon.png" alt="ChainCommand Logo" className="size-8 rounded-lg shadow-lg shadow-blue-900/40" />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white leading-none whitespace-nowrap">ChainCommand</p>
             <p className="text-[10px] mt-0.5 whitespace-nowrap" style={{ color: "#475569" }}>Operations Agent</p>

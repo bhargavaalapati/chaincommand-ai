@@ -105,10 +105,12 @@ export default function Home() {
           style={{ borderBottom: "1px solid rgba(255,255,255,0.05)", background: "rgba(6,11,20,0.85)" }}>
           <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-4 lg:px-8">
             <a href="#top" className="flex items-center gap-3 group">
-              <span className="grid size-10 place-items-center rounded-xl shadow-lg transition-transform group-hover:scale-105"
-                style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)", boxShadow: "0 0 20px rgba(37,99,235,0.4)" }}>
-                <Boxes className="size-5 text-white" />
-              </span>
+              <img 
+                src="/apple-touch-icon.png" 
+                alt="ChainCommand Logo" 
+                className="size-10 rounded-xl shadow-lg transition-transform group-hover:scale-105" 
+                style={{ boxShadow: "0 0 20px rgba(37,99,235,0.4)" }} 
+              />
               {/* Larger brand name */}
               <span className="text-xl font-bold tracking-tight text-white leading-none">
                 Chain<span style={{ color: "#60a5fa" }}>Command</span>{" "}
@@ -467,9 +469,7 @@ export default function Home() {
         <footer style={{ borderTop: "1px solid rgba(255,255,255,0.04)", background: "rgba(6,11,20,0.95)" }}>
           <div className="mx-auto max-w-7xl flex flex-col gap-4 px-6 py-8 text-sm sm:flex-row sm:items-center sm:justify-between lg:px-8">
             <div className="flex items-center gap-3">
-              <span className="grid size-8 place-items-center rounded-xl" style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)" }}>
-                <Boxes className="size-4 text-white" />
-              </span>
+              <img src="/apple-touch-icon.png" alt="ChainCommand Logo" className="size-8 rounded-xl" />
               <span className="text-base font-bold text-white leading-none">
                 Chain<span style={{ color: "#60a5fa" }}>Command</span> <span className="text-sm font-semibold" style={{ color: "#334155" }}>AI</span>
               </span>
