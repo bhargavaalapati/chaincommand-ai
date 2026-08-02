@@ -22,6 +22,8 @@ export interface Message {
   text: string;
   toolUsed?: string | null;
   toolData?: ToolData | null;
+  toolsUsed?: string[];
+  toolsData?: ToolData[];
   timestamp: string;
 }
 
@@ -136,6 +138,8 @@ export default function Home() {
         text: data.text || 'No response returned.',
         toolUsed: data.toolUsed || null,
         toolData: data.toolData || null,
+        toolsUsed: data.toolsUsed || [],
+        toolsData: data.toolsData || [],
         timestamp: new Date().toLocaleTimeString(),
       };
 
@@ -232,14 +236,23 @@ export default function Home() {
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
 
             {/* MCP Tool Execution Visual Indicator */}
-            {msg.toolUsed && (
+            {msg.toolsUsed && msg.toolsUsed.length > 0 ? (
+              msg.toolsUsed.map((tool, idx) => (
+                <div key={idx} className="mt-3 pt-3 border-t border-slate-700/80 text-xs font-mono text-emerald-400 flex items-center gap-2">
+                  <span>⚡ Tool Executed:</span>
+                  <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-700">
+                    {tool}
+                  </span>
+                </div>
+              ))
+            ) : msg.toolUsed ? (
               <div className="mt-3 pt-3 border-t border-slate-700/80 text-xs font-mono text-emerald-400 flex items-center gap-2">
                 <span>⚡ Tool Executed:</span>
                 <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-700">
                   {msg.toolUsed}
                 </span>
               </div>
-            )}
+            ) : null}
 
             {/* RAG Contract Tool Response Visualization */}
             {msg.toolUsed === 'search_supplier_contracts' && msg.toolData?.contract_terms && (
