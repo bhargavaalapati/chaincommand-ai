@@ -12,6 +12,7 @@ export interface ToolData {
   status?: string;
   current_stock?: number;
   reorder_threshold?: number;
+  contract_terms?: string;
   [key: string]: unknown;
 }
 
@@ -139,7 +140,7 @@ export default function Home() {
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
-    } catch {
+    } catch (err) {
       setMessages((prev) => [
         ...prev,
         {
@@ -164,10 +165,20 @@ export default function Home() {
 
       if (res.ok) {
         setActionStatuses((prev) => ({ ...prev, [orderId]: 'approved' }));
+        // Automatically add a success message to the chat
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `sys-${Date.now()}`,
+            role: 'assistant',
+            text: `✅ Purchase Order ${orderId} has been successfully approved and transmitted to the supplier.`,
+            timestamp: new Date().toLocaleTimeString(),
+          }
+        ]);
       } else {
         alert('Failed to execute order approval in database.');
       }
-    } catch {
+    } catch (err) {
       alert('Network error when approving order.');
     }
   };
@@ -227,6 +238,16 @@ export default function Home() {
                 <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-700">
                   {msg.toolUsed}
                 </span>
+              </div>
+            )}
+
+            {/* RAG Contract Tool Response Visualization */}
+            {msg.toolUsed === 'search_supplier_contracts' && msg.toolData?.contract_terms && (
+              <div className="mt-4 p-4 bg-slate-900/50 border border-slate-600/50 rounded-lg text-slate-300">
+                <div className="font-bold text-sm mb-1 flex items-center gap-2">
+                  <span>📄 Retrieved Contract Terms</span>
+                </div>
+                <p className="text-xs font-mono">{msg.toolData.contract_terms}</p>
               </div>
             )}
 
@@ -290,10 +311,10 @@ export default function Home() {
               maxLength={500}
               onChange={(e) => {
                 setPrompt(e.target.value);
-                if (inputError) setInputError(null); // Clear error on typing
+                if (inputError) setInputError(null);
               }}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="Ask about SKU stock or request a restock..."
+              placeholder="Ask about SKU stock, fetch contracts, or request a restock..."
               className={`flex-1 bg-slate-900 border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-1 text-slate-100 placeholder-slate-500 transition-colors ${
                 inputError ? 'border-rose-500 focus:ring-rose-500' : 'border-slate-700 focus:ring-blue-500'
               }`}
