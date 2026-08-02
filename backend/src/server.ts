@@ -14,7 +14,8 @@ const PORT = process.env.PORT || 5000;
 // Strict CORS configuration
 const allowedOrigins = [
   'http://localhost:3000', // Local development
-  process.env.FRONTEND_URL // Your production Vercel URL (e.g., 'https://chaincommand-ai.vercel.app')
+  'https://chaincommand-ai.vercel.app', // Production Vercel URL
+  process.env.FRONTEND_URL 
 ];
 
 
