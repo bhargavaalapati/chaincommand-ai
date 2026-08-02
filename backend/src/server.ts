@@ -14,6 +14,24 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { mcpServer } from './mcp-server.js';
+
+let transport: SSEServerTransport | null = null;
+
+app.get('/mcp', async (req, res) => {
+  transport = new SSEServerTransport('/mcp/messages', res);
+  await mcpServer.connect(transport);
+});
+
+app.post('/mcp/messages', async (req, res) => {
+  if (transport) {
+    await transport.handlePostMessage(req, res);
+  } else {
+    res.status(500).send('MCP Server not initialized');
+  }
+});
+
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'active', message: 'ChainCommand AI Agent API is running.' });
@@ -28,7 +46,7 @@ app.put('/api/orders/:orderId/approve', async (req, res) => {
     const updatedOrder = await ActionLog.findOneAndUpdate(
       { order_id: orderId },
       { status: "Approved by Human" },
-      { new: true } // Returns the newly updated document
+      { returnDocument: 'after' } // Returns the newly updated document
     );
 
     if (!updatedOrder) {
