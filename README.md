@@ -46,7 +46,7 @@ ChainCommand utilizes a **Human-in-the-Loop (HITL) protocol**. When the agent de
 
 - **Database (Vector/RAG):** Pinecone holding supplier contract embeddings to guarantee zero hallucinations.
 
-- **AI Orchestration:** OpenAI GPT-4o interacting via standardized JSON-RPC messages through MCP.
+- **AI Orchestration:** Google Gemini 2.5 Flash interacting via standardized JSON-RPC messages through MCP with dynamic agentic loops.
 
 ## 🚀 Local Setup
 

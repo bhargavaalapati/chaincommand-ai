@@ -2,88 +2,234 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import localforage from "localforage";
+import {
+  Bot, Boxes, CircleCheck, Database, LockKeyhole, ShieldCheck,
+  User, SendHorizontal, Plus, MessageSquare,
+  Zap, Activity, ChevronLeft, Layers, TriangleAlert, X,
+} from "lucide-react";
 
 export interface ToolData {
-  order_id?: string;
-  product_id?: string;
-  quantity?: number;
-  supplier_id?: string;
-  status?: string;
-  current_stock?: number;
-  reorder_threshold?: number;
-  contract_terms?: string;
+  order_id?: string; product_id?: string; quantity?: number;
+  supplier_id?: string; status?: string; current_stock?: number;
+  reorder_threshold?: number; contract_terms?: string;
 }
-
 export interface Message {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  toolUsed?: string | null;
-  toolData?: ToolData | null;
-  timestamp: string;
+  id: string; role: "user" | "assistant"; text: string;
+  toolUsed?: string | null; toolData?: ToolData | null;
+  toolsUsed?: string[]; toolsData?: ToolData[]; timestamp: string;
 }
-
+export interface ChatSession { id: string; title: string; updatedAt: number; }
 type ActionStatus = "approved" | "dismissed";
 type StoredActionStatuses = Record<string, ActionStatus>;
 
-const HISTORY_KEY = "chaincommand_chat_history";
+const SESSIONS_KEY = "chaincommand_sessions";
+const SESSION_PREFIX = "chaincommand_session_";
 const ACTION_STATUS_KEY = "chaincommand_action_statuses";
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
 
-const sanitizeInput = (rawInput: string) =>
-  rawInput.replace(/<[^>]*>/g, "").replace(/[\u0000-\u001F\u007F-\u009F]/g, "").trim();
-
+const sanitizeInput = (s: string) => s.replace(/<[^>]*>/g, "").replace(/[\u0000-\u001F\u007F-\u009F]/g, "").trim();
 const createMessage = (role: Message["role"], text: string): Message => ({
-  id: `${role}-${crypto.randomUUID()}`,
-  role,
-  text,
-  timestamp: new Date().toLocaleTimeString(),
+  id: `${role}-${crypto.randomUUID()}`, role, text,
+  timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
 });
-
-const createWelcomeMessage = () =>
-  createMessage("assistant", "ChainCommand AI active. Ready to monitor stock thresholds, fetch contracts, and stage purchase orders.");
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
+const createWelcomeMessage = () => createMessage("assistant", "ChainCommand AI active. Ready to monitor stock thresholds, fetch contracts, and stage purchase orders.");
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const parseToolData = (value: unknown): ToolData | null => {
   if (!isRecord(value)) return null;
-
-  const data: ToolData = {};
-  if (typeof value.order_id === "string") data.order_id = value.order_id;
-  if (typeof value.product_id === "string") data.product_id = value.product_id;
-  if (typeof value.quantity === "number") data.quantity = value.quantity;
-  if (typeof value.supplier_id === "string") data.supplier_id = value.supplier_id;
-  if (typeof value.status === "string") data.status = value.status;
-  if (typeof value.current_stock === "number") data.current_stock = value.current_stock;
-  if (typeof value.reorder_threshold === "number") data.reorder_threshold = value.reorder_threshold;
-  if (typeof value.contract_terms === "string") data.contract_terms = value.contract_terms;
-  return data;
+  const d: ToolData = {};
+  if (typeof value.order_id === "string") d.order_id = value.order_id;
+  if (typeof value.product_id === "string") d.product_id = value.product_id;
+  if (typeof value.quantity === "number") d.quantity = value.quantity;
+  if (typeof value.supplier_id === "string") d.supplier_id = value.supplier_id;
+  if (typeof value.status === "string") d.status = value.status;
+  if (typeof value.current_stock === "number") d.current_stock = value.current_stock;
+  if (typeof value.reorder_threshold === "number") d.reorder_threshold = value.reorder_threshold;
+  if (typeof value.contract_terms === "string") d.contract_terms = value.contract_terms;
+  return d;
 };
-
 const parseChatResponse = (value: unknown) => {
-  if (!isRecord(value)) throw new Error("The server returned an invalid response.");
-
+  if (!isRecord(value)) throw new Error("Invalid server response.");
   return {
     text: typeof value.text === "string" && value.text.trim() ? value.text : "No response returned.",
     toolUsed: typeof value.toolUsed === "string" ? value.toolUsed : null,
     toolData: parseToolData(value.toolData),
+    toolsUsed: Array.isArray(value.toolsUsed) ? value.toolsUsed : [],
+    toolsData: Array.isArray(value.toolsData) ? (value.toolsData.map(parseToolData).filter(Boolean) as ToolData[]) : [],
   };
 };
+const toRequestError = (error: unknown, fallback: string) =>
+  (error instanceof DOMException && error.name === "AbortError")
+    ? "The request timed out. Please check the backend and try again."
+    : fallback;
 
-const toRequestError = (error: unknown, fallback: string) => {
-  if (error instanceof DOMException && error.name === "AbortError") {
-    return "The request timed out. Please check the backend and try again.";
+// ── Sub-components ──────────────────────────────────────────────────────────
+
+function ContextBadge({ label, value, color }: { label: string; value: string; color: "emerald" | "blue" | "amber" }) {
+  const c = { emerald: "text-emerald-300 bg-emerald-400/10", blue: "text-blue-300 bg-blue-400/10", amber: "text-amber-300 bg-amber-400/10" };
+  return (
+    <div className="flex items-center justify-between py-2.5">
+      <span className="text-xs text-slate-400">{label}</span>
+      <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${c[color]}`}>{value}</span>
+    </div>
+  );
+}
+
+function renderInline(text: string) {
+  return text.split(/(\*\*.*?\*\*|`.*?`)/g).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**"))
+      return <strong key={i} className="font-semibold text-slate-100">{part.slice(2, -2)}</strong>;
+    if (part.startsWith("`") && part.endsWith("`"))
+      return <code key={i} className="font-mono text-[11px] text-sky-300 bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-900/50">{part.slice(1, -1)}</code>;
+    return part;
+  });
+}
+
+function FormattedMarkdown({ text }: { text: string }) {
+  if (!text) return null;
+  return (
+    <div className="space-y-2 text-sm leading-relaxed text-slate-300">
+      {text.split(/\n\n+/).map((block, bi) => (
+        <div key={bi} className="space-y-1">
+          {block.split("\n").map((line, li) => {
+            if (/^\s*([*\-]|\d+\.)\s+/.test(line.trim())) {
+              const clean = line.replace(/^\s*([*\-]|\d+\.)\s+/, "");
+              return (
+                <div key={li} className="flex items-start gap-2.5 py-0.5">
+                  <span className="inline-block size-1 rounded-full bg-blue-400/60 mt-2.5 shrink-0" />
+                  <span className="flex-1">{renderInline(clean)}</span>
+                </div>
+              );
+            }
+            return <p key={li} className="leading-relaxed">{renderInline(line)}</p>;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ToolExecutedList({ tools }: { tools: string[] }) {
+  const [visible, setVisible] = useState(0);
+  useEffect(() => {
+    if (visible < tools.length) {
+      const t = setTimeout(() => setVisible(v => v + 1), 420);
+      return () => clearTimeout(t);
+    }
+  }, [visible, tools.length]);
+  if (tools.length === 0) return null;
+  const done = visible >= tools.length;
+  return (
+    <div className="mt-3 rounded-lg border border-slate-700/50 bg-slate-900/60 px-3 py-2.5">
+      <div className="flex items-center gap-1.5 mb-2">
+        <span className={`size-1.5 rounded-full ${done ? "bg-emerald-400" : "bg-blue-400 animate-pulse"}`} />
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+          {done ? `${tools.length} tool${tools.length > 1 ? "s" : ""} executed` : "Agent querying tools..."}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {tools.slice(0, visible).map((tool, i) => (
+          <span key={i} className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-300 bg-slate-800/80 border border-slate-700/60 px-2 py-0.5 rounded-md">
+            <Zap className="size-2.5 text-blue-400" />{tool}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChatMessage({ message, actionStatus, approving, onApprove, onDismiss }: {
+  message: Message; actionStatus?: ActionStatus; approving: boolean;
+  onApprove: (orderId: string) => Promise<void>; onDismiss: (orderId: string) => void;
+}) {
+  const orderId = message.toolData?.order_id || message.toolsData?.find(d => d?.order_id)?.order_id;
+  const toolsUsed = message.toolsUsed?.length ? message.toolsUsed : message.toolUsed ? [message.toolUsed] : [];
+  const contractTerms = message.toolsData?.find(d => d?.contract_terms)?.contract_terms || message.toolData?.contract_terms;
+  const isError = message.text.includes("Warning:") || message.text.includes("System encountered");
+
+  if (message.role === "user") {
+    return (
+      <div className="flex items-end justify-end gap-2.5 group">
+        <div className="max-w-[72%] rounded-2xl rounded-br-sm bg-gradient-to-br from-blue-600 to-blue-700 px-4 py-2.5 shadow-sm shadow-blue-900/20">
+          <p className="text-sm leading-relaxed text-white">{message.text}</p>
+        </div>
+        <span className="mb-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-slate-700 bg-slate-800 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+          <User className="size-3.5" />
+        </span>
+      </div>
+    );
   }
-  return fallback;
-};
 
-/**
- * Operational console wired to the existing Express API. Configure its base URL
- * with NEXT_PUBLIC_BACKEND_URL; no backend routes are changed by this component.
- */
+  return (
+    <div className="flex items-start gap-3 group">
+      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/20">
+        <Bot className="size-3.5" />
+      </span>
+      <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">ChainCommand</span>
+          <span className="text-[10px] text-slate-700">{message.timestamp}</span>
+        </div>
+        {isError ? (
+          <div className="flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-950/30 px-3 py-2.5 text-sm text-rose-300">
+            <TriangleAlert className="size-4 shrink-0 mt-0.5 text-rose-400" />
+            <span>{message.text.replace("Warning: ", "")}</span>
+          </div>
+        ) : (
+          <>
+            {message.text && message.text !== "No response returned." && <FormattedMarkdown text={message.text} />}
+            <ToolExecutedList tools={toolsUsed} />
+            {contractTerms && (
+              <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 p-3 mt-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-2">
+                  <LockKeyhole className="size-3" /> Retrieved Contract Terms
+                </div>
+                <p className="text-xs leading-5 text-slate-400 font-mono break-words">{contractTerms}</p>
+              </div>
+            )}
+            {toolsUsed.includes("draft_purchase_order") && orderId && (
+              <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-950/30 p-4">
+                <div className="flex items-center gap-2 mb-1">
+                  <ShieldCheck className="size-4 text-amber-400" />
+                  <span className="text-sm font-semibold text-amber-300">Action Governance Required</span>
+                </div>
+                <p className="text-xs text-amber-200/60 mb-4">
+                  Purchase Order <code className="font-mono text-amber-300 bg-amber-950/60 px-1.5 py-0.5 rounded">{orderId}</code> is staged and awaiting your approval.
+                </p>
+                {actionStatus === "approved" ? (
+                  <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-900/30 px-3 py-2 text-xs font-medium text-emerald-300">
+                    <CircleCheck className="size-3.5" /> Approved and committed to MongoDB
+                  </div>
+                ) : actionStatus === "dismissed" ? (
+                  <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2 text-xs font-medium text-slate-500">
+                    Dismissed — no action taken
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <button type="button" disabled={approving} onClick={() => void onApprove(orderId)}
+                      className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/30 transition hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                      <CircleCheck className="size-3.5" />{approving ? "Approving..." : "Approve Order"}
+                    </button>
+                    <button type="button" disabled={approving} onClick={() => onDismiss(orderId)}
+                      className="rounded-lg border border-slate-600/60 bg-slate-800/60 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-700/60 hover:text-white disabled:opacity-50">
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ─────────────────────────────────────────────────────────
+
 export function CommandCenter() {
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [actionStatuses, setActionStatuses] = useState<StoredActionStatuses>({});
@@ -92,158 +238,372 @@ export function CommandCenter() {
   const [loading, setLoading] = useState(false);
   const [approvingOrderId, setApprovingOrderId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
   const chatRequestRef = useRef<AbortController | null>(null);
   const isSendingRef = useRef(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
 
   useEffect(() => {
-    const loadConsoleState = async () => {
+    const load = async () => {
       try {
-        const [savedMessages, savedStatuses] = await Promise.all([
-          localforage.getItem<Message[]>(HISTORY_KEY),
+        const [savedSessions, savedStatuses] = await Promise.all([
+          localforage.getItem<ChatSession[]>(SESSIONS_KEY),
           localforage.getItem<StoredActionStatuses>(ACTION_STATUS_KEY),
         ]);
-        setMessages(savedMessages?.length ? savedMessages : [createWelcomeMessage()]);
         if (savedStatuses && isRecord(savedStatuses)) setActionStatuses(savedStatuses as StoredActionStatuses);
-      } catch (error) {
-        console.error("Failed to load console state:", error);
-        setMessages([createWelcomeMessage()]);
-        setRequestError("Saved chat history could not be loaded. A new session has started.");
-      } finally {
-        setIsHydrated(true);
-      }
+        if (savedSessions && savedSessions.length > 0) {
+          setSessions(savedSessions);
+          const id = savedSessions[0].id;
+          setCurrentSessionId(id);
+          const msgs = await localforage.getItem<Message[]>(`${SESSION_PREFIX}${id}`);
+          setMessages(msgs?.length ? msgs : [createWelcomeMessage()]);
+        } else setMessages([createWelcomeMessage()]);
+      } catch { setMessages([createWelcomeMessage()]); } finally { setIsHydrated(true); }
     };
-
-    void loadConsoleState();
-    return () => {
-      chatRequestRef.current?.abort();
-      chatRequestRef.current = null;
-    };
+    void load();
+    return () => { chatRequestRef.current?.abort(); };
   }, []);
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    void localforage.setItem(HISTORY_KEY, messages.slice(-200)).catch((error) => {
-      console.error("Failed to save chat history:", error);
-    });
-  }, [isHydrated, messages]);
+  useEffect(() => { if (!isHydrated || !currentSessionId) return; void localforage.setItem(`${SESSION_PREFIX}${currentSessionId}`, messages.slice(-200)); }, [isHydrated, messages, currentSessionId]);
+  useEffect(() => { if (!isHydrated) return; void localforage.setItem(SESSIONS_KEY, sessions); }, [isHydrated, sessions]);
+  useEffect(() => { if (!isHydrated) return; void localforage.setItem(ACTION_STATUS_KEY, actionStatuses); }, [actionStatuses, isHydrated]);
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    void localforage.setItem(ACTION_STATUS_KEY, actionStatuses).catch((error) => {
-      console.error("Failed to save approval state:", error);
-    });
-  }, [actionStatuses, isHydrated]);
+  const fetchWithTimeout = useCallback(async (url: string, opts: RequestInit, ctrl: AbortController) => {
+    const t = window.setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+    try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { window.clearTimeout(t); }
+  }, []);
 
-  const fetchWithTimeout = useCallback(async (url: string, options: RequestInit, controller: AbortController) => {
-    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const startNewChat = () => {
+    setCurrentSessionId(null); setMessages([createWelcomeMessage()]); setRequestError(null);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  const switchSession = async (id: string) => {
+    if (id === currentSessionId) return;
+    setCurrentSessionId(id); setRequestError(null);
     try {
-      return await fetch(url, { ...options, signal: controller.signal });
-    } finally {
-      window.clearTimeout(timeout);
-    }
-  }, []);
+      const msgs = await localforage.getItem<Message[]>(`${SESSION_PREFIX}${id}`);
+      setMessages(msgs?.length ? msgs : [createWelcomeMessage()]);
+    } catch { setMessages([createWelcomeMessage()]); }
+  };
 
-  const clearHistory = useCallback(async () => {
-    try {
-      await Promise.all([localforage.removeItem(HISTORY_KEY), localforage.removeItem(ACTION_STATUS_KEY)]);
-      setActionStatuses({});
-      setMessages([createMessage("assistant", "Memory cache cleared. ChainCommand AI is re-initialized.")]);
-      setRequestError(null);
-    } catch (error) {
-      console.error("Failed to clear console history:", error);
-      setRequestError("History could not be cleared. Please try again.");
-    }
-  }, []);
+  const clearAllHistory = async () => {
+    try { await localforage.clear(); setSessions([]); setActionStatuses({}); startNewChat(); }
+    catch { setRequestError("Could not clear history."); }
+  };
 
   const sendPrompt = async () => {
     if (isSendingRef.current) return;
-    const cleanPrompt = sanitizeInput(prompt);
+    const clean = sanitizeInput(prompt);
+    if (!clean) { setInputError("Prompt cannot be empty."); return; }
+    if (clean.length > 500) { setInputError("Prompt exceeds 500 characters."); return; }
 
-    if (!cleanPrompt) {
-      setInputError("Prompt cannot be empty or contain only invalid characters.");
-      return;
-    }
-    if (cleanPrompt.length > 500) {
-      setInputError("Prompt exceeds the maximum limit of 500 characters.");
-      return;
-    }
-
-    const controller = new AbortController();
-    chatRequestRef.current = controller;
+    const ctrl = new AbortController();
+    chatRequestRef.current = ctrl;
     isSendingRef.current = true;
-    setInputError(null);
-    setRequestError(null);
-    setPrompt("");
-    setLoading(true);
-    setMessages((current) => [...current, createMessage("user", cleanPrompt)]);
+    setInputError(null); setRequestError(null); setPrompt(""); setLoading(true);
 
+    let activeId = currentSessionId;
+    if (!activeId) {
+      activeId = crypto.randomUUID();
+      setCurrentSessionId(activeId);
+      const title = clean.slice(0, 32) + (clean.length > 32 ? "..." : "");
+      const nid = activeId;
+      setSessions(prev => [{ id: nid, title, updatedAt: Date.now() }, ...prev]);
+    } else {
+      const eid = activeId;
+      setSessions(prev => prev.map(s => s.id === eid ? { ...s, updatedAt: Date.now() } : s).sort((a, b) => b.updatedAt - a.updatedAt));
+    }
+
+    setMessages(cur => [...cur, createMessage("user", clean)]);
     try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: cleanPrompt }),
-      }, controller);
-
-      if (!response.ok) throw new Error(`Chat request failed with status ${response.status}`);
-      const data = parseChatResponse(await response.json());
-      setMessages((current) => [...current, { ...createMessage("assistant", data.text), toolUsed: data.toolUsed, toolData: data.toolData }]);
+      const res = await fetchWithTimeout(`${BACKEND_URL}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: clean }) }, ctrl);
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      const data = parseChatResponse(await res.json());
+      setMessages(cur => [...cur, { ...createMessage("assistant", data.text), toolUsed: data.toolUsed, toolData: data.toolData, toolsUsed: data.toolsUsed, toolsData: data.toolsData }]);
     } catch (error) {
-      if (chatRequestRef.current !== controller) return;
-      const message = toRequestError(error, "Unable to reach ChainCommand agent backend. Check server connectivity.");
-      setRequestError(message);
-      setMessages((current) => [...current, createMessage("assistant", `⚠️ ${message}`)]);
+      if (chatRequestRef.current !== ctrl) return;
+      const msg = toRequestError(error, "Unable to reach the agent backend.");
+      setRequestError(msg);
+      setMessages(cur => [...cur, createMessage("assistant", `Warning: ${msg}`)]);
     } finally {
-      if (chatRequestRef.current === controller) {
-        chatRequestRef.current = null;
-        isSendingRef.current = false;
-        setLoading(false);
-      }
+      if (chatRequestRef.current === ctrl) { chatRequestRef.current = null; isSendingRef.current = false; setLoading(false); }
     }
   };
 
   const approvePurchaseOrder = async (orderId: string) => {
     if (approvingOrderId) return;
-    const controller = new AbortController();
-    setApprovingOrderId(orderId);
-    setRequestError(null);
-
+    const ctrl = new AbortController();
+    setApprovingOrderId(orderId); setRequestError(null);
     try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/orders/${orderId}/approve`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-      }, controller);
-      if (!response.ok) throw new Error(`Approval failed with status ${response.status}`);
-
-      setActionStatuses((current) => ({ ...current, [orderId]: "approved" }));
-      setMessages((current) => [...current, createMessage("assistant", `✅ Purchase Order ${orderId} has been approved and transmitted to the supplier.`)]);
+      const res = await fetchWithTimeout(`${BACKEND_URL}/api/orders/${orderId}/approve`, { method: "PUT", headers: { "Content-Type": "application/json" } }, ctrl);
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      setActionStatuses(cur => ({ ...cur, [orderId]: "approved" }));
+      setMessages(cur => [...cur, createMessage("assistant", `Purchase Order ${orderId} approved and transmitted to the supplier.`)]);
     } catch (error) {
-      setRequestError(toRequestError(error, "Unable to approve this purchase order. Check the backend connection and try again."));
-    } finally {
-      setApprovingOrderId(null);
-    }
+      setRequestError(toRequestError(error, "Unable to approve this order. Check the backend connection."));
+    } finally { setApprovingOrderId(null); }
   };
 
+  const latestSupplier = messages.slice().reverse().find(m => m.toolsUsed?.some(t => ["search_supplier_contracts", "assess_supplier_risk"].includes(t)))?.toolData?.supplier_id ?? "—";
+  const rulesApplied = messages.some(m => m.toolsUsed?.includes("search_supplier_contracts"));
+  const lastPOMsg = messages.slice().reverse().find(m => m.toolsUsed?.includes("draft_purchase_order"));
+  const lastPO = lastPOMsg?.toolsData?.find(d => d?.order_id)?.order_id || lastPOMsg?.toolData?.order_id;
+  const currentSession = sessions.find(s => s.id === currentSessionId);
+
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-900 font-sans text-slate-100">
-      <header className="flex items-center justify-between border-b border-slate-700 bg-slate-800 p-4 shadow-lg">
-        <div className="flex items-center gap-3"><div className="size-3 rounded-full bg-emerald-400 motion-safe:animate-pulse" /><h1 className="text-xl font-bold tracking-wide">ChainCommand AI</h1><span className="hidden rounded bg-slate-700 px-2.5 py-1 font-mono text-xs text-slate-300 sm:inline">v1.0 MCP Edition</span></div>
-        <div className="flex items-center gap-3"><button type="button" onClick={() => void clearHistory()} className="rounded border border-slate-600 bg-slate-700 px-3 py-1.5 text-xs text-slate-300 transition hover:bg-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400">Clear history</button><span className="hidden rounded border border-emerald-800 bg-emerald-950 px-3 py-1.5 font-mono text-xs text-emerald-400 sm:inline">Protocol: Active</span></div>
-      </header>
+    <div className="flex h-screen overflow-hidden bg-[#080d17] text-slate-100" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
 
-      {requestError && <div className="mx-auto w-full max-w-4xl px-4 pt-4 sm:px-6" role="alert"><div className="flex items-start justify-between gap-4 rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-100"><span>{requestError}</span><button type="button" onClick={() => setRequestError(null)} className="font-semibold underline underline-offset-2">Dismiss</button></div></div>}
+      {/* LEFT SIDEBAR */}
+      <aside
+        className="flex flex-col shrink-0 overflow-hidden transition-all duration-300"
+        style={{ width: sidebarOpen ? 256 : 0, background: "#0b1120", borderRight: "1px solid rgba(255,255,255,0.03)" }}
+      >
+        <div className="flex items-center gap-3 px-4 py-4 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-600 shadow-lg shadow-blue-900/40">
+            <Boxes className="size-4 text-white" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-white leading-none whitespace-nowrap">ChainCommand</p>
+            <p className="text-[10px] mt-0.5 whitespace-nowrap" style={{ color: "#475569" }}>Operations Agent</p>
+          </div>
+        </div>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6" aria-live="polite" aria-relevant="additions">
-        {messages.map((message) => <ChatMessage key={message.id} message={message} actionStatus={message.toolData?.order_id ? actionStatuses[message.toolData.order_id] : undefined} approving={approvingOrderId === message.toolData?.order_id} onApprove={approvePurchaseOrder} onDismiss={(orderId) => setActionStatuses((current) => ({ ...current, [orderId]: "dismissed" }))} />)}
-        {loading && <div className="mr-auto flex max-w-[80%] items-center gap-3 rounded-xl border border-slate-700 bg-slate-800 p-4 text-sm text-slate-400"><div className="size-4 rounded-full border-2 border-blue-400 border-t-transparent motion-safe:animate-spin" />Agent processing request and querying tools…</div>}
+        <div className="px-3 py-3 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
+          <button
+            onClick={startNewChat}
+            className="w-full flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium text-white transition-all active:scale-[0.98] whitespace-nowrap"
+            style={{ background: "rgba(37,99,235,0.9)", border: "1px solid rgba(96,165,250,0.2)" }}
+            onMouseEnter={e => (e.currentTarget.style.background = "rgba(37,99,235,1)")}
+            onMouseLeave={e => (e.currentTarget.style.background = "rgba(37,99,235,0.9)")}
+          >
+            <Plus className="size-4" /> New Chat
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
+          {sessions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10 px-4 opacity-40">
+              <MessageSquare className="size-7 text-slate-600 mb-2" />
+              <p className="text-xs text-slate-600 text-center">No sessions yet</p>
+            </div>
+          ) : (
+            <>
+              <p className="px-3 pt-1 pb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#334155" }}>Recent</p>
+              {sessions.map(session => {
+                const active = currentSessionId === session.id;
+                return (
+                  <button
+                    key={session.id}
+                    onClick={() => void switchSession(session.id)}
+                    className="w-full text-left px-3 py-2.5 rounded-lg transition-all group relative overflow-hidden"
+                    style={{ background: active ? "rgba(37,99,235,0.12)" : "transparent", border: `1px solid ${active ? "rgba(96,165,250,0.2)" : "transparent"}` }}
+                    onMouseEnter={e => { if (!active) e.currentTarget.style.background = "rgba(15,23,42,0.7)"; }}
+                    onMouseLeave={e => { if (!active) e.currentTarget.style.background = "transparent"; }}
+                  >
+                    {active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-blue-400" />}
+                    <p className="text-xs truncate" style={{ color: active ? "#f1f5f9" : "#94a3b8", fontWeight: active ? 500 : 400 }}>{session.title}</p>
+                    <p className="text-[10px] mt-0.5" style={{ color: "#334155" }}>
+                      {new Date(session.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </p>
+                  </button>
+                );
+              })}
+            </>
+          )}
+        </div>
+
+        {sessions.length > 0 && (
+          <div className="px-3 py-3 shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.03)" }}>
+            <button
+              onClick={clearAllHistory}
+              className="w-full rounded-lg px-3 py-2 text-xs text-center whitespace-nowrap transition-all"
+              style={{ color: "#334155" }}
+              onMouseEnter={e => { e.currentTarget.style.color = "#f87171"; e.currentTarget.style.background = "rgba(127,29,29,0.15)"; }}
+              onMouseLeave={e => { e.currentTarget.style.color = "#334155"; e.currentTarget.style.background = "transparent"; }}
+            >
+              Clear all history
+            </button>
+          </div>
+        )}
+      </aside>
+
+      {/* CENTER CHAT */}
+      <main className="flex flex-1 flex-col min-w-0 overflow-hidden">
+        {/* Header */}
+        <header className="flex items-center justify-between px-5 py-3 shrink-0" style={{ background: "transparent", backdropFilter: "blur(8px)" }}>
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="grid size-7 place-items-center rounded-md shrink-0 transition"
+              style={{ color: "#475569" }}
+              onMouseEnter={e => { e.currentTarget.style.background = "rgba(15,23,42,0.8)"; e.currentTarget.style.color = "#cbd5e1"; }}
+              onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#475569"; }}
+            >
+              <ChevronLeft className="size-4" style={{ transform: sidebarOpen ? "none" : "rotate(180deg)", transition: "transform 0.2s" }} />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-sm font-semibold text-white leading-none truncate">
+                {currentSession?.title ?? "New Conversation"}
+              </h1>
+              <p className="text-[11px] mt-0.5" style={{ color: "#475569" }}>Supply Chain Intelligence Agent</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <a href="/" className="text-xs transition-colors" style={{ color: "#475569" }}
+              onMouseEnter={e => (e.currentTarget.style.color = "#94a3b8")}
+              onMouseLeave={e => (e.currentTarget.style.color = "#475569")}>
+              ← Home
+            </a>
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+              style={{ border: "1px solid rgba(52,211,153,0.2)", background: "rgba(52,211,153,0.08)", color: "#34d399" }}>
+              <span className="inline-block size-1.5 rounded-full bg-emerald-400" style={{ boxShadow: "0 0 5px rgba(52,211,153,0.7)" }} />
+              Agent online
+            </span>
+          </div>
+        </header>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6" style={{ scrollBehavior: "smooth" }}>
+          {messages.length === 1 && messages[0].role === "assistant" && (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {["Scan all low-stock items", "Assess risk of SUP-002", "Show pending orders"].map(qp => (
+                <button key={qp} onClick={() => { setPrompt(qp); inputRef.current?.focus(); }}
+                  className="rounded-full px-3 py-1.5 text-xs transition-all"
+                  style={{ border: "1px solid rgba(30,41,59,0.8)", background: "rgba(15,23,42,0.5)", color: "#64748b" }}
+                  onMouseEnter={e => { e.currentTarget.style.color = "#f1f5f9"; e.currentTarget.style.borderColor = "rgba(96,165,250,0.4)"; e.currentTarget.style.background = "rgba(37,99,235,0.1)"; }}
+                  onMouseLeave={e => { e.currentTarget.style.color = "#64748b"; e.currentTarget.style.borderColor = "rgba(30,41,59,0.8)"; e.currentTarget.style.background = "rgba(15,23,42,0.5)"; }}>
+                  {qp}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {messages.map(message => {
+            const oid = message.toolData?.order_id || message.toolsData?.find(d => d?.order_id)?.order_id;
+            return (
+              <ChatMessage key={message.id} message={message}
+                actionStatus={oid ? actionStatuses[oid] : undefined}
+                approving={oid ? approvingOrderId === oid : false}
+                onApprove={approvePurchaseOrder}
+                onDismiss={oid2 => setActionStatuses(cur => ({ ...cur, [oid2]: "dismissed" }))} />
+            );
+          })}
+
+          {loading && (
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg"
+                style={{ background: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.2)", color: "#93c5fd" }}>
+                <Activity className="size-3.5 animate-pulse" />
+              </span>
+              <div className="space-y-1 pt-0.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#475569" }}>ChainCommand</div>
+                <div className="flex items-center gap-2 text-xs" style={{ color: "#475569" }}>
+                  <span className="flex gap-0.5">
+                    {[0, 1, 2].map(i => <span key={i} className="inline-block size-1.5 rounded-full animate-bounce bg-blue-500" style={{ animationDelay: `${i * 150}ms` }} />)}
+                  </span>
+                  Evaluating context and querying MCP tools...
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Input */}
+        <div className="shrink-0 px-5 py-4" style={{ background: "transparent", backdropFilter: "blur(8px)" }}>
+          {requestError && (
+            <div className="mb-3 flex items-start gap-2 rounded-lg px-3 py-2 text-xs"
+              style={{ border: "1px solid rgba(239,68,68,0.2)", background: "rgba(127,29,29,0.2)", color: "#fca5a5" }}>
+              <TriangleAlert className="size-3.5 shrink-0 mt-0.5" style={{ color: "#f87171" }} />
+              <span className="flex-1">{requestError}</span>
+              <button type="button" onClick={() => setRequestError(null)} style={{ color: "#ef4444" }}><X className="size-3.5" /></button>
+            </div>
+          )}
+          <div className="relative">
+            <input
+              ref={inputRef}
+              value={prompt}
+              maxLength={500}
+              onChange={e => { setPrompt(e.target.value); if (inputError) setInputError(null); }}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendPrompt(); } }}
+              placeholder="Ask about SKU stock, supplier contracts, or request a restock..."
+              className="w-full rounded-2xl px-5 py-3.5 pr-14 text-sm focus:outline-none transition-all shadow-sm shadow-black/20"
+              style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${inputError ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.05)"}`, color: "#f1f5f9" }}
+              onFocus={e => { if (!inputError) e.currentTarget.style.borderColor = "rgba(96,165,250,0.3)"; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
+              onBlur={e => { if (!inputError) e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"; e.currentTarget.style.background = "rgba(255,255,255,0.03)"; }}
+            />
+            <button
+              type="button"
+              onClick={() => void sendPrompt()}
+              disabled={loading || !prompt.trim()}
+              className="absolute right-2 top-1/2 -translate-y-1/2 grid size-9 place-items-center rounded-lg transition-all"
+              style={{ background: loading || !prompt.trim() ? "rgba(15,23,42,0.8)" : "#2563eb" }}>
+              <SendHorizontal className="size-4" style={{ color: loading || !prompt.trim() ? "#334155" : "white" }} />
+            </button>
+          </div>
+          {inputError && <p className="mt-1.5 text-[11px] pl-1" style={{ color: "#f87171" }}>{inputError}</p>}
+          <p className="mt-2 text-center text-[10px]" style={{ color: "#1e293b" }}>
+            {prompt.length > 0 ? `${500 - prompt.length} chars remaining` : "Enter to send · 8 MCP tools · Powered by Gemini 2.5 Flash"}
+          </p>
+        </div>
       </main>
 
-      <footer className="border-t border-slate-700 bg-slate-800 p-4"><form className="mx-auto flex max-w-4xl flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void sendPrompt(); }}><div className="flex gap-2"><input value={prompt} maxLength={500} onChange={(event) => { setPrompt(event.target.value); if (inputError) setInputError(null); }} onKeyDown={(event) => { if (event.nativeEvent.isComposing) event.preventDefault(); }} placeholder="Ask about SKU stock, fetch contracts, or request a restock…" aria-label="Message ChainCommand AI" aria-invalid={Boolean(inputError)} aria-describedby={inputError ? "prompt-error" : undefined} className={`flex-1 rounded-lg border bg-slate-900 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 ${inputError ? "border-rose-500 focus:ring-rose-500" : "border-slate-700 focus:ring-blue-500"}`} /><button type="submit" disabled={loading || !prompt.trim()} className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-blue-500 disabled:bg-slate-700">Send</button></div>{inputError && <p id="prompt-error" className="ml-1 text-xs font-medium tracking-wide text-rose-400" role="alert">{inputError}</p>}</form></footer>
+      {/* RIGHT PANEL */}
+      <aside className="hidden xl:flex w-60 shrink-0 flex-col" style={{ background: "#0b1120", borderLeft: "1px solid rgba(255,255,255,0.03)" }}>
+        <div className="px-4 py-3.5 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
+          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#334155" }}>Live Context</p>
+        </div>
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+          <div style={{ paddingBottom: "8px" }}>
+            {[
+              { label: "Inventory source", value: "Connected", color: "emerald" as const },
+              { label: "Supplier match", value: latestSupplier, color: "blue" as const },
+              { label: "Contract rules", value: rulesApplied ? "Applied" : "Pending", color: rulesApplied ? "emerald" as const : "amber" as const },
+              ...(lastPO ? [{ label: "Last PO", value: lastPO.slice(-12), color: "amber" as const }] : []),
+            ].map(({ label, value, color }, i, arr) => (
+              <div key={label} className="py-0.5">
+                <ContextBadge label={label} value={value} color={color} />
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: "#334155" }}>System</p>
+            <div className="space-y-3">
+              {[
+                { icon: Zap, label: "MCP Tools", value: "8 active", color: "#93c5fd" },
+                { icon: Database, label: "MongoDB", value: "Connected", color: "#6ee7b7" },
+                { icon: Layers, label: "RAG / Pinecone", value: "Ready", color: "#c4b5fd" },
+                { icon: Activity, label: "AI Model", value: "Gemini Flash", color: "#fcd34d" },
+              ].map(({ icon: Icon, label, value, color }) => (
+                <div key={label} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs" style={{ color: "#64748b" }}>
+                    <Icon className="size-3.5" style={{ color }} />{label}
+                  </div>
+                  <span className="text-[11px] font-semibold" style={{ color }}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ borderTop: "1px solid rgba(255,255,255,0.03)", paddingTop: "16px" }}>
+            <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: "#334155" }}>Try asking</p>
+            <div className="space-y-2">
+              {["Scan all at-risk SKUs", "Assess supplier SUP-001", "Show pending approvals", "Receive 50 units of SKU-103"].map(tip => (
+                <p key={tip} className="text-[11px] leading-relaxed pl-2" style={{ color: "#334155", borderLeft: "2px solid rgba(30,41,59,0.8)" }}>{tip}</p>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="px-4 py-3 shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.03)" }}>
+          <p className="text-[10px] text-center" style={{ color: "#1e293b" }}>Powered by Gemini 2.5 Flash + MCP</p>
+        </div>
+      </aside>
     </div>
   );
-}
-
-function ChatMessage({ message, actionStatus, approving, onApprove, onDismiss }: { message: Message; actionStatus?: ActionStatus; approving: boolean; onApprove: (orderId: string) => Promise<void>; onDismiss: (orderId: string) => void }) {
-  const orderId = message.toolData?.order_id;
-  const statusLabel = actionStatus === "dismissed" ? "Dismissed locally" : actionStatus ?? "Staged by AI";
-  return <article className={`max-w-[90%] rounded-xl p-4 transition-all sm:max-w-[85%] ${message.role === "user" ? "ml-auto bg-blue-600 text-white shadow-md" : "mr-auto border border-slate-700 bg-slate-800 text-slate-200"}`}><div className="mb-1 flex items-center justify-between text-xs opacity-75"><span className="font-semibold">{message.role === "user" ? "You" : "ChainCommand Agent"}</span><time>{message.timestamp}</time></div><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.text}</p>{message.toolUsed && <div className="mt-3 flex items-center gap-2 border-t border-slate-700/80 pt-3 font-mono text-xs text-emerald-400"><span>⚡ Tool executed:</span><span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5">{message.toolUsed}</span></div>}{message.toolUsed === "search_supplier_contracts" && message.toolData?.contract_terms && <div className="mt-4 rounded-lg border border-slate-600/50 bg-slate-900/50 p-4 text-slate-300"><p className="text-sm font-bold">📄 Retrieved contract terms</p><p className="mt-1 break-words font-mono text-xs">{message.toolData.contract_terms}</p></div>}{message.toolUsed === "draft_purchase_order" && orderId && <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-950/40 p-4 text-amber-200"><p className="text-sm font-bold">🛡️ Approval required</p><p className="mt-1 text-xs">Order ID: <span className="font-mono text-amber-100">{orderId}</span> · Status: <span className="font-semibold text-amber-300">{statusLabel}</span></p>{actionStatus === "approved" ? <p className="mt-3 rounded border border-emerald-800 bg-emerald-950 p-2 text-xs text-emerald-400">✓ Approved and logged in the database.</p> : actionStatus === "dismissed" ? <p className="mt-3 rounded border border-slate-600 bg-slate-900/70 p-2 text-xs text-slate-300">Dismissed in this browser. No cancellation was sent to the backend.</p> : <div className="mt-3 flex gap-2"><button type="button" disabled={approving} onClick={() => void onApprove(orderId)} className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:cursor-wait disabled:opacity-60">{approving ? "Approving…" : "Approve PO"}</button><button type="button" disabled={approving} onClick={() => onDismiss(orderId)} className="rounded bg-slate-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-500 disabled:opacity-60">Dismiss</button></div>}</div>}</article>;
 }

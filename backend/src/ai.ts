@@ -65,14 +65,32 @@ export const processAgentQuery = async (userPrompt: string) => {
     await mcpSetupPromise;
 
     if (!agentChat) {
-      // 1. Fetch tools dynamically from the MCP Server
+      // Fetch tools dynamically from the MCP Server and initialize chat
       const toolListResult = await mcpClient.listTools();
       const geminiTools = mapMcpToGeminiTools(toolListResult.tools);
 
       agentChat = ai.chats.create({
         model: 'gemini-2.5-flash',
         config: {
-          systemInstruction: "You are an enterprise Supply Chain Agent. You must only recommend actions based on the tools provided. If an item is low in stock, proactively suggest drafting a purchase order. Do not guess contract terms, always use the tool.",
+          systemInstruction: `You are ChainCommand AI, an elite enterprise Supply Chain Agent with direct access to live operational data.
+
+TOOLS AVAILABLE:
+- get_current_stock: Check real-time inventory for a specific SKU.
+- scan_all_low_stock_items: Proactively scan the ENTIRE warehouse for at-risk SKUs. Use this when asked about overall warehouse health, "what needs attention", or "scan inventory".
+- search_supplier_contracts: Query supplier contracts via RAG. Always use this before recommending a supplier.
+- assess_supplier_risk: Full risk assessment combining MongoDB metadata + Pinecone contract data. Use this when comparing or evaluating suppliers.
+- draft_purchase_order: Stage a purchase order for HUMAN APPROVAL. Always stage; never assume approval.
+- get_order_pipeline: Check the status of all purchase orders. Use when asked "what's pending", "show order history", or "what orders exist".
+- update_reorder_threshold: Update a SKU's reorder threshold in the live database. Confirm the change with the user before executing.
+- receive_stock_shipment: Record arrival of a shipment and increase stock. Optionally close an existing purchase order as Executed.
+
+RULES:
+1. For multi-part queries, call ALL relevant tools in a single agentic loop before responding.
+2. Never guess contract terms — always use search_supplier_contracts or assess_supplier_risk.
+3. When stock is critically low (urgency_ratio < 0.3), urgently recommend a purchase order.
+4. Always prefer the lower-risk supplier unless the user specifies otherwise or urgency demands speed.
+5. For warehouse scans, present findings sorted from most critical to least critical.
+6. When closing a supply chain loop (shipment received), always offer to update the order status.`,
           tools: [{ functionDeclarations: geminiTools }]
         }
       });

@@ -1,146 +1,484 @@
+import Link from "next/link";
 import {
-  ArrowRight,
-  Bot,
-  Boxes,
-  CircleCheck,
-  ClipboardCheck,
-  Database,
-  Eye,
-  LockKeyhole,
-  ShieldCheck,
-  Sparkles,
-  Truck,
-  Workflow,
+  ArrowRight, Bot, Boxes, CircleCheck, ClipboardList,
+  Database, LockKeyhole, MessageCircle, ScanSearch,
+  ShieldCheck, Truck, Zap, Activity, Layers, BarChart2, PackageCheck,
 } from "lucide-react";
 
-const capabilities = [
+// ─── Data ─────────────────────────────────────────────────────────────────────
+
+const features = [
   {
-    icon: Eye,
+    icon: BarChart2,
+    emoji: "📊",
     title: "See risk before it becomes a shortage",
-    description:
-      "Ask about any SKU and get a grounded view of current inventory, thresholds, and the supplier behind it.",
+    description: "Ask about any SKU and get a grounded view of current inventory, thresholds, and the supplier behind it — in plain language.",
+    accent: "#3b82f6",
+    accentBg: "rgba(59,130,246,0.08)",
   },
   {
-    icon: ClipboardCheck,
+    icon: ClipboardList,
+    emoji: "📋",
     title: "Stage decisions, keep people in control",
-    description:
-      "ChainCommand drafts a purchase order when stock is low. Your team reviews and approves every action.",
+    description: "ChainCommand drafts purchase orders when stock is low. Your team reviews and approves every consequential action before it ships.",
+    accent: "#8b5cf6",
+    accentBg: "rgba(139,92,246,0.08)",
   },
   {
     icon: ShieldCheck,
+    emoji: "🛡️",
     title: "Work within the rules already set",
-    description:
-      "Supplier contract terms, minimum quantities, lead times, and payment rules stay part of every recommendation.",
+    description: "Supplier contract terms, minimum quantities, lead times, and payment rules stay part of every AI recommendation via RAG.",
+    accent: "#10b981",
+    accentBg: "rgba(16,185,129,0.08)",
   },
 ];
 
 const workflow = [
-  ["01", "Ask", "Query inventory in plain language."],
-  ["02", "Assess", "Check stock, supplier, and contract context."],
-  ["03", "Approve", "Review a staged order before it is sent."],
+  {
+    num: "01",
+    icon: MessageCircle,
+    label: "Ask",
+    desc: "Type what you need in plain language. No dashboards to navigate, no filters to set — just talk to your warehouse.",
+    color: "#60a5fa",
+    bg: "rgba(96,165,250,0.1)",
+  },
+  {
+    num: "02",
+    icon: ScanSearch,
+    label: "Assess",
+    desc: "The agent scans live stock, reads supplier contracts via RAG, checks risk scores, and cross-references reorder thresholds.",
+    color: "#a78bfa",
+    bg: "rgba(167,139,250,0.1)",
+  },
+  {
+    num: "03",
+    icon: PackageCheck,
+    label: "Approve",
+    desc: "Every consequential action — every PO, every restock — is staged and held until a human reviews and approves it.",
+    color: "#34d399",
+    bg: "rgba(52,211,153,0.1)",
+  },
 ];
 
-function LogoMark() {
-  return (
-    <span className="grid size-9 place-items-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-950/25">
-      <Boxes className="size-5" aria-hidden="true" />
-    </span>
-  );
-}
+const stats = [
+  { value: "8", label: "MCP Tools", icon: Zap, color: "#60a5fa" },
+  { value: "RAG", label: "Contract Intelligence", icon: Layers, color: "#a78bfa" },
+  { value: "HITL", label: "Human Oversight", icon: ShieldCheck, color: "#34d399" },
+  { value: "AI", label: "Gemini 2.5 Flash", icon: Activity, color: "#fbbf24" },
+];
+
+const trustPoints = [
+  "Live inventory checks before every recommendation",
+  "Supplier contract terms pulled into agent context via Pinecone RAG",
+  "Purchase orders staged — human approves before anything ships",
+  "Full order lifecycle tracked in MongoDB (Staged → Approved → Executed)",
+  "8 MCP tools for real-time warehouse intelligence",
+];
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f4f7fb] text-slate-950">
-      <div className="relative isolate">
-        <div className="absolute inset-x-0 top-0 -z-10 h-[44rem] bg-[radial-gradient(ellipse_at_top,_#d9e7ff_0%,_#edf3fc_45%,_#f4f7fb_78%)]" />
-        <div className="absolute left-[15%] top-20 -z-10 size-[26rem] rounded-full bg-blue-300/25 blur-3xl" />
-        <div className="absolute right-[8%] top-52 -z-10 size-[22rem] rounded-full bg-cyan-200/30 blur-3xl" />
+    <main
+      className="min-h-screen overflow-x-hidden"
+      style={{ background: "#060b14", color: "#e2e8f0", fontFamily: "'Inter', system-ui, sans-serif" }}
+    >
+      {/* Ambient glow orbs */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 0 }}>
+        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[900px] h-[700px] rounded-full animate-glow-pulse"
+          style={{ background: "radial-gradient(ellipse, rgba(37,99,235,0.22) 0%, transparent 70%)" }} />
+        <div className="absolute top-[30%] left-[-10%] w-[600px] h-[500px] rounded-full animate-glow-pulse delay-400"
+          style={{ background: "radial-gradient(ellipse, rgba(124,58,237,0.12) 0%, transparent 70%)" }} />
+        <div className="absolute top-[20%] right-[-10%] w-[500px] h-[500px] rounded-full animate-glow-pulse delay-700"
+          style={{ background: "radial-gradient(ellipse, rgba(8,145,178,0.1) 0%, transparent 70%)" }} />
 
-        <header className="mx-auto mt-4 flex max-w-7xl items-center justify-between rounded-2xl border border-white/60 bg-white/45 px-5 py-3 shadow-[0_8px_32px_rgb(15_23_42/0.05)] backdrop-blur-xl sm:px-6 lg:px-8">
-          <a href="#top" className="flex items-center gap-3" aria-label="ChainCommand AI home">
-            <LogoMark />
-            <span className="text-base font-semibold tracking-tight">ChainCommand <span className="text-blue-600">AI</span></span>
-          </a>
-
-          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex" aria-label="Main navigation">
-            <a className="transition hover:text-slate-950" href="#overview">Platform</a>
-            <a className="transition hover:text-slate-950" href="#workflow">How it works</a>
-            <a className="transition hover:text-slate-950" href="#governance">Governance</a>
-          </nav>
-
-          <a
-            href="/command-center"
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-slate-950/10 transition hover:-translate-y-0.5 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-          >
-            <span className="hidden sm:inline">Explore the platform</span><span className="sm:hidden">Open console</span> <ArrowRight className="size-4" aria-hidden="true" />
-          </a>
-        </header>
-
-        <section id="top" className="mx-auto max-w-5xl px-6 pb-20 pt-16 text-center sm:pt-24 lg:px-8 lg:pb-28">
-          <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/55 px-3 py-1.5 text-xs font-semibold text-blue-800 shadow-sm backdrop-blur-xl">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            Supply chain intelligence, with human oversight
-          </div>
-          <h1 className="mx-auto mt-7 max-w-4xl text-balance text-5xl font-semibold tracking-[-0.055em] text-slate-950 sm:text-6xl lg:text-7xl">
-            Turn inventory signals into confident next moves.
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-8 text-slate-600">
-            ChainCommand AI is the operational layer for supply teams: it checks live inventory, understands supplier constraints, and prepares the right action for your approval.
-          </p>
-          <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-            <a href="/command-center" className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-xl shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-              Open command center <ArrowRight className="size-4" aria-hidden="true" />
-            </a>
-            <a href="#governance" className="inline-flex items-center justify-center rounded-xl border border-white/80 bg-white/55 px-5 py-3 text-sm font-semibold text-slate-800 shadow-sm backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-              Built for controlled operations
-            </a>
-          </div>
-        </section>
+        {/* Dot grid pattern */}
+        <div className="absolute inset-0 opacity-[0.04]"
+          style={{ backgroundImage: "radial-gradient(circle, #fff 1px, transparent 1px)", backgroundSize: "40px 40px" }} />
       </div>
 
-      <section id="overview" className="relative mx-auto max-w-7xl px-6 lg:px-8">
-        <div className="absolute -inset-x-8 inset-y-12 -z-10 rounded-[3rem] bg-gradient-to-r from-blue-400/20 via-white/30 to-cyan-300/20 blur-3xl" />
-        <div className="overflow-hidden rounded-[1.75rem] border border-white/50 bg-slate-950/90 p-3 shadow-[0_30px_80px_rgb(15_23_42/0.22)] ring-1 ring-slate-950/5 backdrop-blur-xl sm:p-5">
-          <div className="rounded-[1.25rem] border border-white/10 bg-[linear-gradient(135deg,rgba(30,41,59,.92),rgba(15,23,42,.82))] p-4 sm:p-6">
-            <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
+      <div className="relative" style={{ zIndex: 1 }}>
+
+        {/* ── NAVBAR ─────────────────────────────────────────────────────────── */}
+        <header className="sticky top-0 z-50 backdrop-blur-xl"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)", background: "rgba(6,11,20,0.85)" }}>
+          <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-4 lg:px-8">
+            <a href="#top" className="flex items-center gap-3 group">
+              <span className="grid size-10 place-items-center rounded-xl shadow-lg transition-transform group-hover:scale-105"
+                style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)", boxShadow: "0 0 20px rgba(37,99,235,0.4)" }}>
+                <Boxes className="size-5 text-white" />
+              </span>
+              {/* Larger brand name */}
+              <span className="text-xl font-bold tracking-tight text-white leading-none">
+                Chain<span style={{ color: "#60a5fa" }}>Command</span>{" "}
+                <span className="text-base font-semibold" style={{ color: "#64748b" }}>AI</span>
+              </span>
+            </a>
+
+            <nav className="hidden md:flex items-center gap-8 text-sm" style={{ color: "#64748b" }}>
+              {[["Platform", "#overview"], ["How it works", "#workflow"], ["Governance", "#governance"]].map(([lbl, href]) => (
+                <a key={lbl} href={href} className="transition-colors hover:text-white">{lbl}</a>
+              ))}
+            </nav>
+
+            <Link href="/command-center"
+              className="group inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-all hover:scale-[1.03] active:scale-95"
+              style={{ background: "linear-gradient(135deg, #2563eb, #1d4ed8)", boxShadow: "0 0 20px rgba(37,99,235,0.3)" }}>
+              Launch console <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+        </header>
+
+        {/* ── HERO ────────────────────────────────────────────────────────────── */}
+        <section id="top" className="mx-auto max-w-7xl px-6 pt-24 pb-24 lg:px-8 text-center">
+          {/* Badge */}
+          <div className="animate-fade-in mx-auto mb-8 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold"
+            style={{ border: "1px solid rgba(52,211,153,0.25)", background: "rgba(52,211,153,0.07)", color: "#34d399" }}>
+            <span className="size-1.5 rounded-full bg-emerald-400" style={{ boxShadow: "0 0 8px rgba(52,211,153,0.9)" }} />
+            Supply chain intelligence · Human-in-the-loop · Idea2Impact Hackathon
+          </div>
+
+          {/* Headline */}
+          <h1 className="animate-fade-in delay-100 mx-auto max-w-5xl text-5xl font-extrabold tracking-tight sm:text-6xl lg:text-[5rem]" style={{ lineHeight: 1.06 }}>
+            <span className="text-white">Turn inventory signals<br />into </span>
+            <span className="gradient-text-animated">confident next moves.</span>
+          </h1>
+
+          <p className="animate-fade-in delay-200 mx-auto mt-8 max-w-2xl text-lg leading-8" style={{ color: "#64748b" }}>
+            ChainCommand AI is the autonomous supply chain agent that monitors live inventory, reads supplier contracts, and stages purchase orders — always waiting for your approval before acting.
+          </p>
+
+          {/* CTAs */}
+          <div className="animate-fade-in delay-300 mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link href="/command-center"
+              className="group inline-flex items-center gap-2.5 rounded-2xl px-7 py-4 text-base font-bold text-white transition-all hover:scale-[1.03] active:scale-[0.97]"
+              style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)", boxShadow: "0 0 40px rgba(37,99,235,0.45), 0 8px 24px rgba(0,0,0,0.35)" }}>
+              Open Command Center
+              <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <a href="#workflow"
+              className="inline-flex items-center gap-2 rounded-2xl px-7 py-4 text-sm font-medium transition-all hover:text-white hover:bg-white/5"
+              style={{ border: "1px solid rgba(255,255,255,0.08)", color: "#64748b" }}>
+              See how it works →
+            </a>
+          </div>
+
+          {/* Stats row */}
+          <div className="animate-fade-in delay-400 mx-auto mt-16 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl">
+            {stats.map(({ value, label, icon: Icon, color }) => (
+              <div key={label} className="card-hover rounded-2xl p-5 text-center"
+                style={{ border: "1px solid rgba(255,255,255,0.05)", background: "rgba(255,255,255,0.02)" }}>
+                <Icon className="size-5 mx-auto mb-2" style={{ color }} />
+                <p className="text-2xl font-black text-white">{value}</p>
+                <p className="mt-1 text-xs leading-tight" style={{ color: "#475569" }}>{label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── DEMO PREVIEW ─────────────────────────────────────────────────────── */}
+        <section id="overview" className="mx-auto max-w-6xl px-6 pb-32 lg:px-8">
+          <div className="animate-fade-in delay-500 rounded-3xl overflow-hidden shadow-2xl animate-border-glow"
+            style={{ border: "1px solid rgba(255,255,255,0.07)", background: "rgba(10,16,30,0.95)" }}>
+            {/* Window chrome */}
+            <div className="flex items-center justify-between px-5 py-3"
+              style={{ borderBottom: "1px solid rgba(255,255,255,0.05)", background: "rgba(6,11,20,0.7)" }}>
               <div className="flex items-center gap-3">
-                <LogoMark />
-                <div><p className="text-sm font-semibold text-white">Command center</p><p className="text-xs text-slate-400">Operations workspace</p></div>
+                <div className="flex gap-1.5">
+                  <span className="size-3 rounded-full" style={{ background: "#ef4444", opacity: 0.7 }} />
+                  <span className="size-3 rounded-full" style={{ background: "#f59e0b", opacity: 0.7 }} />
+                  <span className="size-3 rounded-full" style={{ background: "#22c55e", opacity: 0.7 }} />
+                </div>
+                <span className="text-xs ml-2" style={{ color: "#334155" }}>ChainCommand — Command Center</span>
               </div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300"><span className="size-1.5 rounded-full bg-emerald-400" />Agent online</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={{ border: "1px solid rgba(52,211,153,0.2)", background: "rgba(52,211,153,0.08)", color: "#34d399" }}>
+                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Agent online
+              </span>
             </div>
-            <div className="grid gap-4 lg:grid-cols-[1.2fr_.8fr]">
-              <div className="rounded-xl border border-white/10 bg-white/[0.045] p-5 backdrop-blur-md">
-                <div className="flex items-start gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-500/15 text-blue-300"><Bot className="size-4" /></span><div><p className="text-sm font-medium text-white">What needs attention today?</p><p className="mt-1 text-sm leading-6 text-slate-400">Check SKU-101 and prepare a restock if it is below threshold.</p></div></div>
-                <div className="my-5 ml-11 border-l border-blue-400/30 pl-4"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Inventory signal found</p><p className="mt-2 text-sm leading-6 text-slate-300">SKU-101 is at <span className="font-semibold text-amber-300">42 units</span>, below its reorder threshold of 60. Supplier SUP-002 has a 5-day lead time.</p></div>
-                <div className="ml-11 rounded-lg border border-amber-300/20 bg-amber-300/5 p-4"><div className="flex items-center gap-2 text-sm font-medium text-amber-100"><ClipboardCheck className="size-4" />Purchase order staged</div><p className="mt-1 text-xs leading-5 text-amber-100/65">Restock 100 units · Subject to your approval</p><div className="mt-3 flex gap-2"><span className="rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900">Review order</span><span className="rounded-md border border-white/20 px-2.5 py-1.5 text-xs font-medium text-white">View contract</span></div></div>
+
+            {/* Chat preview */}
+            <div className="grid lg:grid-cols-[1fr_210px]">
+              <div className="p-7 space-y-5" style={{ borderRight: "1px solid rgba(255,255,255,0.04)" }}>
+                {/* User bubble */}
+                <div className="flex justify-end animate-fade-in delay-600">
+                  <div className="max-w-sm rounded-2xl rounded-br-sm px-4 py-3 text-sm text-white"
+                    style={{ background: "linear-gradient(135deg, #2563eb, #1d4ed8)" }}>
+                    Do a full warehouse scan, assess SUP-002 risk, and draft a PO for the most urgent item.
+                  </div>
+                </div>
+
+                {/* Agent response */}
+                <div className="flex items-start gap-3 animate-fade-in delay-700">
+                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg"
+                    style={{ background: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.2)", color: "#93c5fd" }}>
+                    <Bot className="size-3.5" />
+                  </span>
+                  <div className="flex-1 space-y-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#475569" }}>
+                      ChainCommand <span className="ml-2 font-normal normal-case" style={{ color: "#1e293b" }}>just now</span>
+                    </p>
+                    <div className="text-sm leading-relaxed space-y-1.5" style={{ color: "#cbd5e1" }}>
+                      <p>Purchase order for <strong className="text-white">SKU-106 (Industrial Microcontroller v6)</strong> staged for human approval.</p>
+                      {[["Quantity", "200 units"], ["Supplier", "SUP-002 (Rapid Parts Inc.)"], ["Order ID", "PO-1785653905573"]].map(([k, v]) => (
+                        <div key={k} className="flex items-center gap-2 pl-1">
+                          <span className="size-1 rounded-full bg-blue-400/50 shrink-0" />
+                          <span><strong className="text-slate-200">{k}:</strong> {v}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Tools executed */}
+                    <div className="rounded-xl px-3 py-2.5"
+                      style={{ border: "1px solid rgba(30,41,59,0.8)", background: "rgba(8,13,23,0.7)" }}>
+                      <div className="flex items-center gap-1.5 mb-2">
+                        <span className="size-1.5 rounded-full bg-emerald-400" />
+                        <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#334155" }}>3 tools executed</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {["scan_all_low_stock_items", "assess_supplier_risk", "draft_purchase_order"].map(t => (
+                          <span key={t} className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-lg"
+                            style={{ background: "rgba(15,23,42,0.9)", border: "1px solid rgba(30,41,59,0.8)", color: "#64748b" }}>
+                            <Zap className="size-2.5 text-blue-400" />{t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* HITL */}
+                    <div className="rounded-2xl p-4"
+                      style={{ border: "1px solid rgba(245,158,11,0.18)", background: "rgba(120,53,15,0.12)" }}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <ShieldCheck className="size-4 text-amber-400" />
+                        <span className="text-sm font-bold text-amber-300">Action Governance Required</span>
+                      </div>
+                      <p className="text-xs mb-3" style={{ color: "rgba(253,230,138,0.55)" }}>
+                        PO <code className="font-mono text-amber-300 bg-amber-950/50 px-1.5 py-0.5 rounded">PO-1785653905573</code> is staged pending your approval.
+                      </p>
+                      <div className="flex gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white"
+                          style={{ background: "#059669" }}>
+                          <CircleCheck className="size-3.5" /> Approve Order
+                        </span>
+                        <span className="rounded-xl px-3 py-1.5 text-xs font-medium"
+                          style={{ border: "1px solid rgba(51,65,85,0.6)", background: "rgba(15,23,42,0.6)", color: "#64748b" }}>
+                          Dismiss
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-col justify-between border-l border-white/10 pl-5">
-                <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Live context</p><div className="mt-5 space-y-4"><StatusRow icon={Database} label="Inventory source" value="Connected" tone="emerald" /><StatusRow icon={Truck} label="Supplier match" value="SUP-002" tone="blue" /><StatusRow icon={LockKeyhole} label="Contract rules" value="Applied" tone="emerald" /></div></div>
-                <div className="mt-8 border-t border-white/10 pt-5"><Sparkles className="size-5 text-blue-300" /><p className="mt-3 text-sm font-semibold text-white">Answers that can act.</p><p className="mt-1 text-sm leading-5 text-slate-400">Every recommendation is backed by the operational context your team needs.</p></div>
+
+              {/* Right context panel */}
+              <div className="hidden lg:flex flex-col p-5 space-y-4">
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#1e293b" }}>Live Context</p>
+                {[
+                  { icon: Database, label: "Inventory", value: "Connected", color: "#6ee7b7" },
+                  { icon: Truck, label: "Supplier", value: "SUP-002", color: "#93c5fd" },
+                  { icon: LockKeyhole, label: "Contract", value: "Applied", color: "#6ee7b7" },
+                ].map(({ icon: Icon, label, value, color }) => (
+                  <div key={label} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs" style={{ color: "#475569" }}>
+                      <Icon className="size-3.5" style={{ color }} />{label}
+                    </div>
+                    <span className="text-[11px] font-bold" style={{ color }}>{value}</span>
+                  </div>
+                ))}
+                <div className="pt-3" style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "#1e293b" }}>System</p>
+                  {[
+                    { icon: Zap, label: "MCP Tools", value: "8 active", color: "#93c5fd" },
+                    { icon: Layers, label: "Pinecone RAG", value: "Ready", color: "#c4b5fd" },
+                    { icon: Activity, label: "Gemini Flash", value: "Online", color: "#fcd34d" },
+                  ].map(({ icon: Icon, label, value, color }) => (
+                    <div key={label} className="flex items-center justify-between py-1.5">
+                      <div className="flex items-center gap-2 text-xs" style={{ color: "#475569" }}>
+                        <Icon className="size-3.5" style={{ color }} />{label}
+                      </div>
+                      <span className="text-[11px] font-bold" style={{ color }}>{value}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="mx-auto max-w-7xl px-6 py-28 lg:px-8">
-        <div className="max-w-2xl"><p className="text-sm font-semibold text-blue-600">One operational brain, three clear advantages</p><h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">From signal to a reviewed decision.</h2></div>
-        <div className="mt-14 grid divide-y divide-slate-200 border-y border-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
-          {capabilities.map(({ icon: Icon, title, description }, index) => <article key={title} className="group px-0 py-8 md:px-8 md:py-2 first:md:pl-0 last:md:pr-0"><div className="flex items-center gap-3"><span className="text-xs font-bold tracking-[0.18em] text-blue-600">0{index + 1}</span><span className="text-slate-400 transition group-hover:text-blue-600"><Icon className="size-5" /></span></div><h3 className="mt-8 text-xl font-semibold tracking-tight">{title}</h3><p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">{description}</p></article>)}
-        </div>
-      </section>
+        {/* ── FEATURES ─────────────────────────────────────────────────────────── */}
+        <section className="mx-auto max-w-7xl px-6 pb-32 lg:px-8">
+          <div className="text-center mb-14">
+            <p className="animate-fade-in text-sm font-bold uppercase tracking-widest mb-4" style={{ color: "#3b82f6" }}>
+              One operational brain, three clear advantages
+            </p>
+            <h2 className="animate-fade-in delay-100 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+              From signal to a reviewed decision.
+            </h2>
+          </div>
 
-      <section id="workflow" className="border-y border-white/70 bg-white/40 backdrop-blur-sm"><div className="mx-auto max-w-7xl px-6 py-24 lg:px-8"><div className="flex flex-col justify-between gap-8 md:flex-row md:items-end"><div className="max-w-xl"><p className="text-sm font-semibold text-blue-600">Designed for the way teams actually work</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">A calm path from question to action.</h2></div><Workflow className="size-11 text-blue-600" /></div><div className="mt-14 grid gap-8 md:grid-cols-3">{workflow.map(([number, title, description]) => <div key={number} className="border-t border-slate-300/80 pt-5"><p className="text-xs font-bold tracking-[0.18em] text-blue-600">{number}</p><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{description}</p></div>)}</div></div></section>
+          <div className="grid gap-6 md:grid-cols-3">
+            {features.map(({ icon: Icon, emoji, title, description, accent, accentBg }, i) => (
+              <div key={title}
+                className={`card-hover animate-fade-in rounded-3xl p-7 delay-${(i + 1) * 100}`}
+                style={{ border: "1px solid rgba(255,255,255,0.05)", background: accentBg }}>
+                {/* Icon area — circular, not boxy */}
+                <div className="flex items-center gap-4 mb-5">
+                  <div className="grid size-14 place-items-center rounded-full flex-shrink-0"
+                    style={{ background: `rgba(${accent === "#3b82f6" ? "59,130,246" : accent === "#8b5cf6" ? "139,92,246" : "16,185,129"},0.12)`, border: `1px solid ${accent}30` }}>
+                    <Icon className="size-6" style={{ color: accent }} />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: accent }}>0{i + 1}</span>
+                    <span className="ml-2 text-sm">{emoji}</span>
+                  </div>
+                </div>
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm leading-7" style={{ color: "#64748b" }}>{description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      <section id="governance" className="mx-auto max-w-7xl px-6 py-28 lg:px-8"><div className="relative isolate overflow-hidden rounded-[2rem] border border-white/15 bg-slate-950/95 shadow-2xl shadow-slate-950/20"><div className="absolute -right-24 -top-24 -z-10 size-72 rounded-full bg-blue-500/25 blur-3xl" /><div className="grid md:grid-cols-2"><div className="p-8 sm:p-12"><span className="grid size-11 place-items-center rounded-xl border border-white/10 bg-white/10 text-blue-300 backdrop-blur"><LockKeyhole className="size-5" /></span><p className="mt-8 text-sm font-semibold text-blue-300">Governed by design</p><h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">Automation that earns trust.</h2><p className="mt-4 max-w-md text-sm leading-6 text-slate-300">ChainCommand keeps consequential actions staged until a person approves them. The team gets speed without losing control.</p></div><div className="flex items-center border-t border-white/10 p-8 md:border-l md:border-t-0 sm:p-12"><ul className="space-y-5">{["Live inventory checks before recommendations", "Supplier contract terms included in context", "Purchase orders staged for human approval"].map((item) => <li key={item} className="flex gap-3 text-sm leading-6 text-slate-200"><CircleCheck className="mt-0.5 size-5 shrink-0 text-emerald-400" />{item}</li>)}</ul></div></div></div></section>
+        {/* ── HOW IT WORKS ─────────────────────────────────────────────────────── */}
+        <section id="workflow" className="mx-auto max-w-7xl px-6 pb-32 lg:px-8">
+          <div className="rounded-3xl p-10 lg:p-16 relative overflow-hidden"
+            style={{ border: "1px solid rgba(255,255,255,0.06)", background: "rgba(255,255,255,0.01)" }}>
+            {/* Decorative glow */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[400px] h-[200px] opacity-20 animate-glow-pulse pointer-events-none"
+              style={{ background: "radial-gradient(ellipse, #2563eb, transparent 70%)" }} />
 
-      <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between lg:px-8"><div className="flex items-center gap-2 font-semibold text-slate-800"><LogoMark />ChainCommand AI</div><p>Operational intelligence for supply teams.</p></div></footer>
+            <div className="relative mb-14 text-center">
+              <p className="text-sm font-bold uppercase tracking-widest mb-4" style={{ color: "#60a5fa" }}>
+                Designed for the way teams actually work
+              </p>
+              <h2 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+                A calm path from question to action.
+              </h2>
+            </div>
+
+            <div className="relative grid md:grid-cols-3 gap-10">
+              {/* Connector line */}
+              <div className="hidden md:block absolute top-8 left-[17%] right-[17%] h-px"
+                style={{ background: "linear-gradient(to right, rgba(96,165,250,0.3), rgba(167,139,250,0.3), rgba(52,211,153,0.3))" }} />
+
+              {workflow.map(({ num, icon: Icon, label, desc, color, bg }) => (
+                <div key={num} className="relative text-center">
+                  {/* Circular icon — no boring square */}
+                  <div className="relative mx-auto mb-5 grid size-16 place-items-center rounded-full animate-float"
+                    style={{ background: bg, border: `2px solid ${color}30`, boxShadow: `0 0 24px ${color}20` }}>
+                    <Icon className="size-7" style={{ color }} />
+                    <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full text-[9px] font-black text-white"
+                      style={{ background: color }}>
+                      {num.slice(1)}
+                    </span>
+                  </div>
+                  <h3 className="text-2xl font-extrabold text-white mb-3">{label}</h3>
+                  <p className="text-sm leading-7 max-w-[260px] mx-auto" style={{ color: "#64748b" }}>{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── GOVERNANCE ───────────────────────────────────────────────────────── */}
+        <section id="governance" className="mx-auto max-w-7xl px-6 pb-32 lg:px-8">
+          <div className="rounded-3xl overflow-hidden relative" style={{ border: "1px solid rgba(255,255,255,0.07)", background: "rgba(10,16,30,0.95)" }}>
+            {/* Ambient glows */}
+            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full opacity-25 animate-glow-pulse pointer-events-none"
+              style={{ background: "radial-gradient(ellipse, #2563eb, transparent 70%)" }} />
+            <div className="absolute -left-16 -bottom-16 w-64 h-64 rounded-full opacity-20 animate-glow-pulse delay-500 pointer-events-none"
+              style={{ background: "radial-gradient(ellipse, #7c3aed, transparent 70%)" }} />
+
+            <div className="grid md:grid-cols-2 relative">
+              <div className="p-10 lg:p-14">
+                {/* Round icon, not square */}
+                <div className="grid size-14 place-items-center rounded-full mb-8"
+                  style={{ border: "1px solid rgba(96,165,250,0.2)", background: "rgba(96,165,250,0.08)", color: "#93c5fd" }}>
+                  <LockKeyhole className="size-6" />
+                </div>
+                <p className="text-sm font-bold uppercase tracking-widest mb-3" style={{ color: "#60a5fa" }}>Governed by design</p>
+                <h2 className="text-3xl font-extrabold tracking-tight text-white mb-5 sm:text-4xl">
+                  Automation that earns trust.
+                </h2>
+                <p className="text-sm leading-7" style={{ color: "#64748b" }}>
+                  ChainCommand keeps consequential actions staged until a person approves them. The team gets speed without losing control — every PO, every recommendation, fully auditable.
+                </p>
+                <Link href="/command-center"
+                  className="group inline-flex items-center gap-2 mt-8 rounded-2xl px-6 py-3 text-sm font-bold text-white transition-all hover:scale-[1.03] active:scale-[0.97]"
+                  style={{ background: "linear-gradient(135deg, #2563eb, #1d4ed8)", boxShadow: "0 0 24px rgba(37,99,235,0.35)" }}>
+                  Open Command Center
+                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </div>
+
+              <div className="flex items-center p-10 lg:p-14"
+                style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
+                <ul className="space-y-4 w-full">
+                  {trustPoints.map((text, i) => (
+                    <li key={text} className={`flex items-start gap-3 text-sm leading-6 animate-fade-in delay-${(i + 1) * 100}`}
+                      style={{ color: "#94a3b8" }}>
+                      <CircleCheck className="mt-0.5 size-5 shrink-0 text-emerald-400" />
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── FINAL CTA ────────────────────────────────────────────────────────── */}
+        <section className="mx-auto max-w-7xl px-6 pb-32 lg:px-8 text-center">
+          <div className="rounded-3xl px-8 py-20 relative overflow-hidden"
+            style={{ background: "linear-gradient(135deg, rgba(37,99,235,0.12), rgba(124,58,237,0.08))", border: "1px solid rgba(96,165,250,0.12)" }}>
+            <div className="absolute inset-0 pointer-events-none animate-glow-pulse"
+              style={{ background: "radial-gradient(ellipse at center, rgba(37,99,235,0.1) 0%, transparent 70%)" }} />
+
+            {/* Floating orbs */}
+            <div className="absolute top-4 left-[10%] size-3 rounded-full bg-blue-400/30 animate-float delay-200" />
+            <div className="absolute top-10 right-[15%] size-2 rounded-full bg-purple-400/30 animate-float delay-500" />
+            <div className="absolute bottom-6 left-[20%] size-2 rounded-full bg-emerald-400/30 animate-float delay-300" />
+            <div className="absolute bottom-8 right-[25%] size-3 rounded-full bg-blue-300/20 animate-float-slow" />
+
+            <div className="relative">
+              <p className="text-sm font-bold uppercase tracking-widest mb-5" style={{ color: "#60a5fa" }}>
+                Ready to see it live?
+              </p>
+              <h2 className="text-4xl font-extrabold tracking-tight text-white mb-5 sm:text-5xl">
+                Your supply chain,{" "}
+                <span className="gradient-text-animated">on autopilot.</span>
+              </h2>
+              <p className="text-base mb-10 max-w-xl mx-auto" style={{ color: "#475569" }}>
+                Open the command center and try a warehouse scan, risk assessment, or purchase order — all in one natural language prompt.
+              </p>
+              <Link href="/command-center"
+                className="group inline-flex items-center gap-3 rounded-2xl px-8 py-4 text-base font-extrabold text-white transition-all hover:scale-[1.04] active:scale-[0.97]"
+                style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)", boxShadow: "0 0 50px rgba(37,99,235,0.55), 0 12px 32px rgba(0,0,0,0.45)" }}>
+                Open Command Center
+                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* ── FOOTER ───────────────────────────────────────────────────────────── */}
+        <footer style={{ borderTop: "1px solid rgba(255,255,255,0.04)", background: "rgba(6,11,20,0.95)" }}>
+          <div className="mx-auto max-w-7xl flex flex-col gap-4 px-6 py-8 text-sm sm:flex-row sm:items-center sm:justify-between lg:px-8">
+            <div className="flex items-center gap-3">
+              <span className="grid size-8 place-items-center rounded-xl" style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)" }}>
+                <Boxes className="size-4 text-white" />
+              </span>
+              <span className="text-base font-bold text-white leading-none">
+                Chain<span style={{ color: "#60a5fa" }}>Command</span> <span className="text-sm font-semibold" style={{ color: "#334155" }}>AI</span>
+              </span>
+            </div>
+            <p style={{ color: "#1e293b" }}>Operational intelligence for supply teams. Built for Idea2Impact Hackathon.</p>
+          </div>
+        </footer>
+
+      </div>
     </main>
   );
-}
-
-function StatusRow({ icon: Icon, label, value, tone }: { icon: typeof Database; label: string; value: string; tone: "emerald" | "blue" }) {
-  const colors = tone === "emerald" ? "bg-emerald-400/10 text-emerald-300" : "bg-blue-400/10 text-blue-300";
-  return <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3 text-sm text-slate-300"><span className={`grid size-7 place-items-center rounded-md ${colors}`}><Icon className="size-3.5" /></span>{label}</div><span className="text-xs font-medium text-slate-400">{value}</span></div>;
 }
