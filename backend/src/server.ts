@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { connectDB } from './config/db.js';
 import { processAgentQuery } from './ai.js';
+import { ActionLog } from './models/index.js';
 
 dotenv.config();
 
@@ -34,6 +35,30 @@ app.post('/api/chat', async (req, res) => {
     return res.status(500).json({ error: "Internal Server Error" });
   }
 });
+
+// Approve Purchase Order Endpoint (Human-in-the-Loop)
+app.put('/api/orders/:orderId/approve', async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    
+    // Find the staged order and update it to approved
+    const updatedOrder = await ActionLog.findOneAndUpdate(
+      { order_id: orderId },
+      { status: "Approved by Human" },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    return res.status(200).json({ success: true, order: updatedOrder });
+  } catch (error) {
+    console.error("Error approving order:", error);
+    return res.status(500).json({ error: "Failed to approve order in database." });
+  }
+});
+
 
 // Start Server & Connect DB
 const startServer = async () => {

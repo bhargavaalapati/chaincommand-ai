@@ -26,6 +26,12 @@ const actionLogSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+const contractSchema = new mongoose.Schema({
+  supplier_id: { type: String, required: true, unique: true },
+  contract_terms: { type: String, required: true }
+}, { timestamps: true });
+
 export const Product = mongoose.model('Product', productSchema);
 export const Supplier = mongoose.model('Supplier', supplierSchema);
 export const ActionLog = mongoose.model('ActionLog', actionLogSchema);
+export const Contract = mongoose.model('Contract', contractSchema);
