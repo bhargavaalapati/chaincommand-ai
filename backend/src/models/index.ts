@@ -21,7 +21,7 @@ const actionLogSchema = new mongoose.Schema({
   quantity: { type: Number, required: true },
   status: { 
     type: String, 
-    enum: ["Staged by AI", "Approved by Human", "Executed"], 
+    enum: ["Staged by AI", "Approved by Human", "Executed", "Cancelled"], 
     required: true 
   }
 }, { timestamps: true });
