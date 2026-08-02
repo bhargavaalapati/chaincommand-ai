@@ -5,65 +5,61 @@
 ```mermaid
 flowchart TD
     %% Styling
+    classDef default fill:#1e293b,stroke:#64748b,stroke-width:2px,color:#f8fafc
     classDef frontend fill:#1e3a8a,stroke:#60a5fa,stroke-width:2px,color:#fff
     classDef backend fill:#0f172a,stroke:#94a3b8,stroke-width:2px,color:#fff
-    classDef database fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#fff
-    classDef external fill:#4c1d95,stroke:#a78bfa,stroke-width:2px,color:#fff
-    classDef mcp fill:#7c2d12,stroke:#fb923c,stroke-width:2px,color:#fff
+    classDef db fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#fff
+    classDef ai fill:#4c1d95,stroke:#a78bfa,stroke-width:2px,color:#fff
 
-    subgraph UserLayer [User Layer]
-        U(["User / Operations Manager"])
+    User((User / Ops Manager))
+    
+    subgraph Frontend [Frontend Application]
+        UI[Command Center UI]:::frontend
+        LF[(Local Storage)]:::frontend
     end
 
-    subgraph FrontendApp [Frontend]
-        UI["Command Center UI (Tailwind)"]:::frontend
-        LF[("LocalForage (Session Storage)")]:::frontend
-    end
-
-    subgraph BackendServer [Backend]
-        API["Express REST API"]:::backend
-        AI["Agent Orchestrator (Google GenAI)"]:::backend
-        MCP["MCP Server / Tool Router"]:::mcp
+    subgraph Backend [Backend Server]
+        API[Express API]:::backend
+        Agent[Agent Orchestrator]:::backend
+        MCP[MCP Server Router]:::backend
         
-        subgraph Tools [MCP Operational Tools]
-            T1("Search Contracts"):::mcp
-            T2("Scan Low Stock"):::mcp
-            T3("Assess Risk"):::mcp
-            T4("Draft Purchase Order"):::mcp
-        end
+        T1(Search Contracts Tool)
+        T2(Scan Low Stock Tool)
+        T3(Assess Risk Tool)
+        T4(Draft PO Tool)
     end
 
-    subgraph DataLayer [Data & AI Services]
-        Gemini["Google Gemini 2.5 Flash (LLM)"]:::external
-        Pinecone[("Pinecone Vector DB (RAG)")]:::database
-        MongoDB[("MongoDB Cluster (Orders)")]:::database
+    subgraph Infrastructure [Data & AI Layer]
+        Gemini{Gemini 2.5 Flash}:::ai
+        Pinecone[(Pinecone Vector DB)]:::db
+        MongoDB[(MongoDB Cluster)]:::db
     end
 
-    %% Flow
-    U -- "Natural Language Query / Approval" --> UI
-    UI -- "Fetches Chat History" --> LF
-    UI -- "POST /api/chat" --> API
+    %% Connections
+    User -->|Prompts & Approvals| UI
+    UI -->|API Requests| API
+    UI -.->|Cache History| LF
     
-    API -- "Formats Prompt" --> AI
-    AI -- "Sends Prompt & Tools" --> Gemini
-    Gemini -- "Returns Tool Call" --> AI
-    AI -- "Routes Execution" --> MCP
+    API -->|Routes Context| Agent
+    Agent -->|Calls LLM| Gemini
+    Gemini -->|Selects Tool| Agent
+    Agent -->|Executes| MCP
     
-    MCP -- "search_supplier_contracts" --> T1
-    MCP -- "scan_all_low_stock_items" --> T2
-    MCP -- "assess_supplier_risk" --> T3
-    MCP -- "draft_purchase_order" --> T4
+    MCP --> T1
+    MCP --> T2
+    MCP --> T3
+    MCP --> T4
     
-    T1 -- "Vector Search" --> Pinecone
-    T2 -- "Query Thresholds" --> MongoDB
-    T3 -- "Read Supplier Status" --> MongoDB
-    T4 -- "Insert Pending PO" --> MongoDB
+    T1 -->|RAG Query| Pinecone
+    T2 -->|Check Stock| MongoDB
+    T3 -->|Check Supplier| MongoDB
+    T4 -->|Stage PO| MongoDB
     
-    MCP -- "Returns Tool Result" --> AI
-    AI -- "Appends Result" --> Gemini
-    Gemini -- "Final Text Response" --> AI
-    AI -- "JSON Response" --> API
-    API -- "Streams to Client" --> UI
+    MCP -->|Results| Agent
+    Agent -->|Final Context| Gemini
+    Gemini -->|Text Output| Agent
+    Agent -->|JSON Response| API
+    API -->|Streams to| UI
 ```
 
 ## 🚨 The Problem
