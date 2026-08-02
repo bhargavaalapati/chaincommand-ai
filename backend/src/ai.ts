@@ -37,12 +37,24 @@ const draftPurchaseOrderTool: FunctionDeclaration = {
   },
 };
 
+const searchSupplierContractsTool: FunctionDeclaration = {
+  name: 'search_supplier_contracts',
+  description: 'Searches legal supplier contracts for compliance rules, lead times, and penalties.',
+  parametersJsonSchema: {
+    type: Type.OBJECT,
+    properties: {
+      supplier_id: { type: Type.STRING, description: 'The supplier ID to search.' },
+    },
+    required: ['supplier_id'],
+  },
+};
+
 // Initialize a stateful chat session to manage conversational memory automatically
 const chat = ai.chats.create({
   model: 'gemini-2.5-flash',
   config: {
     systemInstruction: "You are an enterprise Supply Chain Agent. You must only recommend actions based on the tools provided. If an item is low in stock, you proactively suggest drafting a purchase order.",
-    tools: [{ functionDeclarations: [checkCurrentStockTool, draftPurchaseOrderTool] }]
+    tools: [{ functionDeclarations: [checkCurrentStockTool, draftPurchaseOrderTool, searchSupplierContractsTool] }]
   }
 });
 
@@ -79,6 +91,16 @@ export const processAgentQuery = async (userPrompt: string) => {
         });
 
         apiResponse = { status: "Success", order_id, message: "Awaiting human approval." };
+      }
+      else if (callName === 'search_supplier_contracts') {
+        // Simulated Document Retrieval (RAG)
+        const contracts: Record<string, string> = {
+          "SUP-001": "Global Tech Components Agreement: Minimum order quantity: 50 units. Standard lead time: 14 days. Penalty for delayed payment: 2% compounding. High risk of delay during Q3.",
+          "SUP-002": "Rapid Parts Inc Agreement: No minimum order quantity. Expedited lead time: 5 days. Urgent restock surcharge applies."
+        };
+
+        const contractText = contracts[callArgs.supplier_id] || "No contract found for this supplier. Proceed with caution.";
+        apiResponse = { supplier_id: callArgs.supplier_id, retrieved_contract_terms: contractText };
       }
 
       // Feed the database execution result back to Gemini so it can answer the user
