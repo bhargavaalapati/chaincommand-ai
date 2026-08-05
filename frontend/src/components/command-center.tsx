@@ -150,10 +150,11 @@ function ChatMessage({ message, actionStatus, approving, onApprove, onDismiss }:
   if (message.role === "user") {
     return (
       <div className="flex items-end justify-end gap-2.5 group">
-        <div className="max-w-[72%] rounded-2xl rounded-br-sm bg-gradient-to-br from-blue-600 to-blue-700 px-4 py-2.5 shadow-sm shadow-blue-900/20">
+        {/* Mobile First: max-w-[85%] on mobile, 72% on md+ */}
+        <div className="max-w-[85%] md:max-w-[72%] rounded-2xl rounded-br-sm bg-gradient-to-br from-blue-600 to-blue-700 px-4 py-2.5 shadow-sm shadow-blue-900/20">
           <p className="text-sm leading-relaxed text-white">{message.text}</p>
         </div>
-        <span className="mb-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-slate-700 bg-slate-800 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+        <span className="mb-0.5 hidden sm:grid size-7 shrink-0 place-items-center rounded-full border border-slate-700 bg-slate-800 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
           <User className="size-3.5" />
         </span>
       </div>
@@ -161,9 +162,9 @@ function ChatMessage({ message, actionStatus, approving, onApprove, onDismiss }:
   }
 
   return (
-    <div className="flex items-start gap-3 group">
-      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/20">
-        <Bot className="size-3.5" />
+    <div className="flex items-start gap-2 sm:gap-3 group">
+      <span className="mt-0.5 grid size-6 sm:size-7 shrink-0 place-items-center rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/20">
+        <Bot className="size-3 sm:size-3.5" />
       </span>
       <div className="flex-1 min-w-0 space-y-2">
         <div className="flex items-baseline gap-2">
@@ -188,7 +189,7 @@ function ChatMessage({ message, actionStatus, approving, onApprove, onDismiss }:
               </div>
             )}
             {toolsUsed.includes("draft_purchase_order") && orderId && (
-              <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-950/30 p-4">
+              <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-950/30 p-3 sm:p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <ShieldCheck className="size-4 text-amber-400" />
                   <span className="text-sm font-semibold text-amber-300">Action Governance Required</span>
@@ -205,13 +206,13 @@ function ChatMessage({ message, actionStatus, approving, onApprove, onDismiss }:
                     Dismissed — no action taken
                   </div>
                 ) : (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap sm:flex-nowrap gap-2">
                     <button type="button" disabled={approving} onClick={() => void onApprove(orderId)}
-                      className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/30 transition hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                      className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/30 transition hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed">
                       <CircleCheck className="size-3.5" />{approving ? "Approving..." : "Approve Order"}
                     </button>
                     <button type="button" disabled={approving} onClick={() => onDismiss(orderId)}
-                      className="rounded-lg border border-slate-600/60 bg-slate-800/60 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-700/60 hover:text-white disabled:opacity-50">
+                      className="flex-1 sm:flex-none rounded-lg border border-slate-600/60 bg-slate-800/60 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-700/60 hover:text-white disabled:opacity-50">
                       Dismiss
                     </button>
                   </div>
@@ -238,12 +239,17 @@ export function CommandCenter() {
   const [loading, setLoading] = useState(false);
   const [approvingOrderId, setApprovingOrderId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false); // Default closed on mobile
 
   const chatRequestRef = useRef<AbortController | null>(null);
   const isSendingRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Open sidebar on desktop mount
+    if (window.innerWidth >= 768) setSidebarOpen(true);
+  }, []);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
 
@@ -279,12 +285,14 @@ export function CommandCenter() {
 
   const startNewChat = () => {
     setCurrentSessionId(null); setMessages([createWelcomeMessage()]); setRequestError(null);
+    if (window.innerWidth < 768) setSidebarOpen(false); // Close sidebar on mobile after selection
     setTimeout(() => inputRef.current?.focus(), 50);
   };
 
   const switchSession = async (id: string) => {
     if (id === currentSessionId) return;
     setCurrentSessionId(id); setRequestError(null);
+    if (window.innerWidth < 768) setSidebarOpen(false); // Close sidebar on mobile
     try {
       const msgs = await localforage.getItem<Message[]>(`${SESSION_PREFIX}${id}`);
       setMessages(msgs?.length ? msgs : [createWelcomeMessage()]);
@@ -356,11 +364,19 @@ export function CommandCenter() {
   const currentSession = sessions.find(s => s.id === currentSessionId);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#080d17] text-slate-100" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+    <div className="flex h-[100dvh] overflow-hidden bg-[#080d17] text-slate-100" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
 
-      {/* LEFT SIDEBAR */}
+      {/* Mobile Backdrop for Sidebar */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" 
+          onClick={() => setSidebarOpen(false)} 
+        />
+      )}
+
+      {/* LEFT SIDEBAR (Mobile First Absolute -> Desktop Relative) */}
       <aside
-        className="flex flex-col shrink-0 overflow-hidden transition-all duration-300"
+        className={`flex flex-col shrink-0 overflow-hidden transition-all duration-300 absolute z-50 h-full md:relative md:h-auto`}
         style={{ width: sidebarOpen ? 256 : 0, background: "#0b1120", borderRight: "1px solid rgba(255,255,255,0.03)" }}
       >
         <div className="flex items-center gap-3 px-4 py-4 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
@@ -431,10 +447,10 @@ export function CommandCenter() {
       </aside>
 
       {/* CENTER CHAT */}
-      <main className="flex flex-1 flex-col min-w-0 overflow-hidden">
+      <main className="flex flex-1 flex-col min-w-0 overflow-hidden relative z-0">
         {/* Header */}
-        <header className="flex items-center justify-between px-5 py-3 shrink-0" style={{ background: "transparent", backdropFilter: "blur(8px)" }}>
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="flex items-center justify-between px-4 sm:px-5 py-3 shrink-0" style={{ background: "transparent", backdropFilter: "blur(8px)" }}>
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
               className="grid size-7 place-items-center rounded-md shrink-0 transition"
@@ -448,16 +464,16 @@ export function CommandCenter() {
               <h1 className="text-sm font-semibold text-white leading-none truncate">
                 {currentSession?.title ?? "New Conversation"}
               </h1>
-              <p className="text-[11px] mt-0.5" style={{ color: "#475569" }}>Supply Chain Intelligence Agent</p>
+              <p className="text-[11px] mt-0.5 hidden sm:block truncate" style={{ color: "#475569" }}>Supply Chain Intelligence Agent</p>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <a href="/" className="text-xs transition-colors" style={{ color: "#475569" }}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <a href="/" className="text-xs transition-colors hidden sm:block" style={{ color: "#475569" }}
               onMouseEnter={e => (e.currentTarget.style.color = "#94a3b8")}
               onMouseLeave={e => (e.currentTarget.style.color = "#475569")}>
               ← Home
             </a>
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-medium"
               style={{ border: "1px solid rgba(52,211,153,0.2)", background: "rgba(52,211,153,0.08)", color: "#34d399" }}>
               <span className="inline-block size-1.5 rounded-full bg-emerald-400" style={{ boxShadow: "0 0 5px rgba(52,211,153,0.7)" }} />
               Agent online
@@ -466,12 +482,12 @@ export function CommandCenter() {
         </header>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6" style={{ scrollBehavior: "smooth" }}>
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6" style={{ scrollBehavior: "smooth" }}>
           {messages.length === 1 && messages[0].role === "assistant" && (
-            <div className="flex flex-wrap gap-2 mb-2">
+            <div className="flex overflow-x-auto sm:flex-wrap gap-2 mb-2 pb-2 sm:pb-0 hide-scrollbar">
               {["Scan all low-stock items", "Assess risk of SUP-002", "Show pending orders"].map(qp => (
                 <button key={qp} onClick={() => { setPrompt(qp); inputRef.current?.focus(); }}
-                  className="rounded-full px-3 py-1.5 text-xs transition-all"
+                  className="shrink-0 rounded-full px-3 py-1.5 text-xs transition-all whitespace-nowrap"
                   style={{ border: "1px solid rgba(30,41,59,0.8)", background: "rgba(15,23,42,0.5)", color: "#64748b" }}
                   onMouseEnter={e => { e.currentTarget.style.color = "#f1f5f9"; e.currentTarget.style.borderColor = "rgba(96,165,250,0.4)"; e.currentTarget.style.background = "rgba(37,99,235,0.1)"; }}
                   onMouseLeave={e => { e.currentTarget.style.color = "#64748b"; e.currentTarget.style.borderColor = "rgba(30,41,59,0.8)"; e.currentTarget.style.background = "rgba(15,23,42,0.5)"; }}>
@@ -504,7 +520,7 @@ export function CommandCenter() {
                   <span className="flex gap-0.5">
                     {[0, 1, 2].map(i => <span key={i} className="inline-block size-1.5 rounded-full animate-bounce bg-blue-500" style={{ animationDelay: `${i * 150}ms` }} />)}
                   </span>
-                  Evaluating context and querying MCP tools...
+                  Evaluating context & queries...
                 </div>
               </div>
             </div>
@@ -513,7 +529,7 @@ export function CommandCenter() {
         </div>
 
         {/* Input */}
-        <div className="shrink-0 px-5 py-4" style={{ background: "transparent", backdropFilter: "blur(8px)" }}>
+        <div className="shrink-0 px-3 sm:px-5 py-3 sm:py-4" style={{ background: "transparent", backdropFilter: "blur(8px)" }}>
           {requestError && (
             <div className="mb-3 flex items-start gap-2 rounded-lg px-3 py-2 text-xs"
               style={{ border: "1px solid rgba(239,68,68,0.2)", background: "rgba(127,29,29,0.2)", color: "#fca5a5" }}>
@@ -529,8 +545,8 @@ export function CommandCenter() {
               maxLength={500}
               onChange={e => { setPrompt(e.target.value); if (inputError) setInputError(null); }}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendPrompt(); } }}
-              placeholder="Ask about SKU stock, supplier contracts, or request a restock..."
-              className="w-full rounded-2xl px-5 py-3.5 pr-14 text-sm focus:outline-none transition-all shadow-sm shadow-black/20"
+              placeholder="Ask about SKU stock or restock..."
+              className="w-full rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 pr-12 sm:pr-14 text-sm focus:outline-none transition-all shadow-sm shadow-black/20"
               style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${inputError ? "rgba(239,68,68,0.4)" : "rgba(255,255,255,0.05)"}`, color: "#f1f5f9" }}
               onFocus={e => { if (!inputError) e.currentTarget.style.borderColor = "rgba(96,165,250,0.3)"; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
               onBlur={e => { if (!inputError) e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"; e.currentTarget.style.background = "rgba(255,255,255,0.03)"; }}
@@ -545,13 +561,13 @@ export function CommandCenter() {
             </button>
           </div>
           {inputError && <p className="mt-1.5 text-[11px] pl-1" style={{ color: "#f87171" }}>{inputError}</p>}
-          <p className="mt-2 text-center text-[10px]" style={{ color: "#1e293b" }}>
+          <p className="mt-2 text-center text-[10px] hidden sm:block" style={{ color: "#1e293b" }}>
             {prompt.length > 0 ? `${500 - prompt.length} chars remaining` : "Enter to send · 8 MCP tools · Powered by Gemini 2.5 Flash"}
           </p>
         </div>
       </main>
 
-      {/* RIGHT PANEL */}
+      {/* RIGHT PANEL (Hidden on anything smaller than Extra Large displays) */}
       <aside className="hidden xl:flex w-60 shrink-0 flex-col" style={{ background: "#0b1120", borderLeft: "1px solid rgba(255,255,255,0.03)" }}>
         <div className="px-4 py-3.5 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
           <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#334155" }}>Live Context</p>
